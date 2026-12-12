@@ -57,7 +57,8 @@ async function createAlpha(session: BotSession): Promise<number> {
     assert.ok(repliesBeforeCreation >= 3, `Only ${repliesBeforeCreation} game-time replies before alpha was created`);
     assert.ok(latencies.every(ms => ms <= 1_000), `Game-time reply latencies: ${latencies.map(Math.round).join(', ')} ms`);
     console.log(`Created world alpha in ${Math.round(createdAt - startedAt)} ms; ${repliesBeforeCreation} game-time replies before creation, max ${Math.round(Math.max(...latencies))} ms`);
-    return createdAt;
+    // The idle clock starts on the server before this client sees "Created", so the request time is the safe lower bound.
+    return startedAt;
   } finally {
     clearInterval(interval);
     session.bot.removeListener('messagestr', observe);
@@ -68,7 +69,7 @@ export default async function lifecycle(ctx: ScenarioContext): Promise<void> {
   const session = await ctx.connect(users[0]!);
   try {
     assert.deepEqual(await worldList(session), ['main (running, 1 player(s))']);
-    const createdAt = await createAlpha(session);
+    const requestedAt = await createAlpha(session);
     assert.deepEqual(await worldList(session), ['main (running, 1 player(s))', 'alpha (running, 0 player(s))']);
     await session.command('world create alpha', /^World alpha already exists$/);
     await session.command('world create Bad', /^Invalid world name 'Bad': use 1-32 characters of a-z, 0-9, _ and -$/);
@@ -78,7 +79,7 @@ export default async function lifecycle(ctx: ScenarioContext): Promise<void> {
     let idleMs: number;
     while (true) {
       const stopped = (await worldList(session)).includes('alpha (stopped)');
-      idleMs = performance.now() - createdAt;
+      idleMs = performance.now() - requestedAt;
       assert.ok(idleMs <= 30_000, 'Alpha did not stop within 30 s');
       if (stopped) break;
       await sleep(250);
