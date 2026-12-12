@@ -24,7 +24,6 @@ dependencies {
 loom {
     runConfigs.configureEach {
         ideConfigGenerated(true)
-        runDir = "../../run"
     }
 }
 
