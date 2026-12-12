@@ -1,5 +1,10 @@
-import { createBot } from 'mineflayer';
+import { createBot, type Bot } from 'mineflayer';
 import type { BotSession } from './types.ts';
+
+/** Ends the client's loading screen after a play login; servers before 1.21.4 have no such packet. */
+export function playerLoaded(bot: Bot): void {
+  if (bot.registry.version['>=']('1.21.4')) bot._client.write('player_loaded', {});
+}
 
 export function connect(options: { port: number; username: string; version: string }): Promise<BotSession> {
   const bot = createBot({ host: 'localhost', port: options.port, username: options.username, version: options.version, auth: 'offline' });
