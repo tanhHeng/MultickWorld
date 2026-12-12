@@ -155,6 +155,11 @@ try = ["main"]
 
 # An omitted table enables Velocity's example host routes.
 [forced-hosts]
+
+# Scenario bots relog and send commands faster than Velocity's default rate limits allow.
+[advanced]
+login-ratelimit = 0
+command-rate-limit = 0
 `),
     writeFile(resolve(dir, 'forwarding.secret'), secret, { mode: 0o600 }),
     writeFile(resolve(configDir, 'FabricProxy-Lite.toml'), `secret = "${secret}"\n`, { mode: 0o600 }),
