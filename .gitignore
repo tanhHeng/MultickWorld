@@ -120,3 +120,6 @@ runs/
 
 # e2e harness
 node_modules/
+e2e/.cache/
+run-prod/
+run-velocity/

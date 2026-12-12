@@ -1,11 +1,8 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import type { ServerHandle } from './types.ts';
-
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 function offlineUuid(name: string): string {
   const bytes = createHash('md5').update(`OfflinePlayer:${name}`, 'utf8').digest();
@@ -16,8 +13,7 @@ function offlineUuid(name: string): string {
 }
 
 /** Writes eula, offline mode, port and ops, and deletes the previous run's save so every run starts from a new world. */
-export async function prepareRunDir(mc: string, port: number, ops: readonly string[]): Promise<void> {
-  const runDir = resolve(repoRoot, 'versions', mc, 'run');
+export async function prepareRunDir(runDir: string, port: number, ops: readonly string[]): Promise<void> {
   await mkdir(runDir, { recursive: true });
   await rm(resolve(runDir, 'world'), { recursive: true, force: true });
   await writeFile(resolve(runDir, 'eula.txt'), 'eula=true\n');
@@ -42,39 +38,42 @@ export async function prepareRunDir(mc: string, port: number, ops: readonly stri
   })), null, 2)}\n`);
 }
 
-export function startServer(mc: string, timeoutMs: number, systemProperties: Readonly<Record<string, string>>): Promise<ServerHandle> {
+export function startServer(command: string, args: readonly string[], cwd: string, timeoutMs: number, ready: RegExp): Promise<ServerHandle> {
   const started = Promise.withResolvers<ServerHandle>();
   const exited = Promise.withResolvers<number | null>();
   const windows = process.platform === 'win32';
-  const command = windows ? 'cmd.exe' : './gradlew';
-  const gradleArgs = [`:${mc}:runServer`, '--console=plain', ...Object.entries(systemProperties).map(([key, value]) => `-Pmultickworld.${key}=${value}`)];
-  const args = windows ? ['/d', '/s', '/c', `gradlew.bat ${gradleArgs.join(' ')}`] : gradleArgs;
-  const child = spawn(command, args, { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'], detached: !windows });
-  let output = '';
+  const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: !windows });
   let settled = false;
+  const kill = (): void => {
+    if (child.exitCode === null && child.signalCode === null) killTree(child.pid);
+  };
   const fail = (error: Error): void => {
     if (settled) return;
     settled = true;
     clearTimeout(timer);
-    killTree(child.pid);
-    started.reject(error);
+    kill();
+    void exited.promise.then(() => started.reject(error));
   };
-  const relay = (chunk: Buffer, stream: NodeJS.WriteStream): void => {
-    stream.write(chunk);
-    output += chunk.toString();
-    const lines = output.split(/\r?\n/);
-    output = lines.pop() ?? '';
-    if (!settled && lines.some((line) => /Done \(/.test(line))) {
-      settled = true;
-      clearTimeout(timer);
-      started.resolve({ exited: exited.promise, kill: () => killTree(child.pid) });
-    }
+  const relay = (stream: NodeJS.WriteStream): ((chunk: Buffer) => void) => {
+    let output = '';
+    return (chunk) => {
+      stream.write(chunk);
+      if (settled) return;
+      output += chunk.toString();
+      const lines = output.split(/\r?\n/);
+      output = lines.pop() ?? '';
+      if (lines.some((line) => ready.test(line))) {
+        settled = true;
+        clearTimeout(timer);
+        started.resolve({ exited: exited.promise, kill });
+      }
+    };
   };
-  child.stdout.on('data', (chunk: Buffer) => relay(chunk, process.stdout));
-  child.stderr.on('data', (chunk: Buffer) => relay(chunk, process.stderr));
+  child.stdout.on('data', relay(process.stdout));
+  child.stderr.on('data', relay(process.stderr));
   const timer = setTimeout(() => fail(new Error(`Server did not start within ${timeoutMs} ms`)), timeoutMs);
   child.once('error', fail);
-  child.once('exit', (code) => {
+  child.once('close', (code) => {
     exited.resolve(code);
     fail(new Error(`Server exited before startup with code ${code}`));
   });
@@ -86,6 +85,10 @@ function killTree(pid: number | undefined): void {
   if (process.platform === 'win32') {
     spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore' });
   } else {
-    process.kill(-pid, 'SIGKILL');
+    try {
+      process.kill(-pid, 'SIGKILL');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+    }
   }
 }

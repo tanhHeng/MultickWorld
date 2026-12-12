@@ -2,6 +2,8 @@ import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { connect } from './bot.ts';
+import { FABRIC_API, MOD_SETS } from './mods.ts';
+import startProduction from './prod.ts';
 import { prepareRunDir, startServer } from './server.ts';
 import type { ScenarioContext, ScenarioModule } from './types.ts';
 
@@ -10,38 +12,65 @@ const { values } = parseArgs({
     mc: { type: 'string' },
     scenario: { type: 'string' },
     port: { type: 'string', default: '25565' },
+    prod: { type: 'boolean' },
+    mods: { type: 'string' },
+    client: { type: 'string' },
   },
   strict: true,
 });
 
+const repoRoot = resolve(import.meta.dirname, '../..');
+const startupTimeout = 900_000;
+
 async function run(): Promise<void> {
-  if (!values.mc || !values.scenario) throw new Error('Required options: --mc <ver> --scenario <name>');
+  const { mc, scenario, prod, mods } = values;
+  if (!mc || !scenario) throw new Error('Required options: --mc <ver> --scenario <name>');
+  if (mods !== undefined && !prod) throw new Error('--mods requires --prod');
+  if (prod && !Object.hasOwn(FABRIC_API, mc)) throw new Error(`No production pins for Minecraft ${mc}`);
+  const sets = MOD_SETS[mc] ?? {};
+  const modSet = mods !== undefined && Object.hasOwn(sets, mods) ? sets[mods] : undefined;
+  if (mods !== undefined && !modSet) throw new Error(`Unknown mod set ${mods} for Minecraft ${mc}`);
+  const version = values.client ?? mc;
   const port = Number(values.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`Invalid port: ${values.port}`);
-  const imported = await import(`./scenarios/${values.scenario}.ts`) as ScenarioModule;
-  await prepareRunDir(values.mc, port, imported.users);
-  const server = await startServer(values.mc, 900_000, imported.systemProperties ?? {});
+  if (modSet?.velocity && port === 65535) throw new Error('Velocity requires a backend port at --port + 1');
+  const imported = await import(`./scenarios/${scenario}.ts`) as ScenarioModule;
+  const runDir = resolve(repoRoot, 'versions', mc, prod ? 'run-prod' : 'run');
+  const server = prod
+    ? await startProduction(repoRoot, runDir, mc, port, imported, modSet, startupTimeout)
+    : await startDev(mc, runDir, port, imported);
   try {
     const context: ScenarioContext = {
-      mc: values.mc,
+      mc,
       port,
-      logFile: resolve(import.meta.dirname, '../../versions', values.mc, 'run/logs/latest.log'),
-      connect: (username) => connect({ port, username, version: values.mc! }),
+      logFile: resolve(runDir, 'logs/latest.log'),
+      connect: (username) => connect({ port, username, version }),
     };
     await imported.default(context);
   } finally {
     let stopper;
     try {
-      stopper = await connect({ port, username: imported.users[0]!, version: values.mc });
+      stopper = await connect({ port, username: imported.users[0]!, version });
       stopper.bot.chat('/stop');
     } catch { /* The server may already be stopping or unreachable. */ }
     const exit = await Promise.race([
       server.exited.then(() => true),
       sleep(60_000, false, { ref: false }),
     ]);
-    if (!exit) server.kill();
+    if (!exit) {
+      server.kill();
+      await server.exited;
+    }
     stopper?.close();
   }
+}
+
+async function startDev(mc: string, runDir: string, port: number, scenario: ScenarioModule) {
+  await prepareRunDir(runDir, port, scenario.users);
+  const gradleArgs = [`:${mc}:runServer`, '--console=plain', ...Object.entries(scenario.systemProperties ?? {}).map(([key, value]) => `-Pmultickworld.${key}=${value}`)];
+  return process.platform === 'win32'
+    ? startServer('cmd.exe', ['/d', '/s', '/c', `gradlew.bat ${gradleArgs.join(' ')}`], repoRoot, startupTimeout, /Done \(/)
+    : startServer('./gradlew', gradleArgs, repoRoot, startupTimeout, /Done \(/);
 }
 
 run().catch((error: unknown) => {
