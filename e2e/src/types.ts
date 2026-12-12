@@ -1,0 +1,32 @@
+import type { Bot } from 'mineflayer';
+
+export interface BotSession {
+  readonly bot: Bot;
+  /** Sends `/<command>` and resolves with the first chat line matching `expect`; rejects after `timeoutMs` (default 10 s). */
+  command(command: string, expect: RegExp, timeoutMs?: number): Promise<string>;
+  /** Resolves with the next chat line matching `expect`; rejects after `timeoutMs` (default 10 s). */
+  waitForChat(expect: RegExp, timeoutMs?: number): Promise<string>;
+  close(): void;
+}
+
+export interface ServerHandle {
+  /** Settles with the Gradle process exit code once it exits. */
+  readonly exited: Promise<number | null>;
+  /** Kills the whole process tree, including the forked server JVM. */
+  kill(): void;
+}
+
+export interface ScenarioContext {
+  readonly mc: string;
+  readonly port: number;
+  /** Connects a bot; `username` must be listed in the scenario module's `users`. */
+  connect(username: string): Promise<BotSession>;
+}
+
+/** Shape of every module in `src/scenarios/`. */
+export interface ScenarioModule {
+  /** Offline usernames the scenario connects with; all are opped at level 4 before the server starts. */
+  readonly users: readonly string[];
+  /** Throws on any failed expectation. */
+  default(ctx: ScenarioContext): Promise<void>;
+}
