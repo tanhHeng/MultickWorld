@@ -6,10 +6,11 @@ export const users = ['mw_life'];
 export const systemProperties = { idleStopSeconds: '10' };
 
 const gameTime = /^The time is \d+$/;
+const listRow = /^[a-z0-9_-]+ \((?:stopped|running, \d+ player\(s\))\)$/;
 
 async function worldList(session: BotSession): Promise<string[]> {
   const lines: string[] = [];
-  const collect = (line: string): void => { if (!gameTime.test(line)) lines.push(line); };
+  const collect = (line: string): void => { if (listRow.test(line)) lines.push(line); };
   session.bot.on('messagestr', collect);
   try {
     session.bot.chat('/world list');
