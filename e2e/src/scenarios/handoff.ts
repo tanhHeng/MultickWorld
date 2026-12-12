@@ -103,16 +103,21 @@ export default async function handoff(ctx: ScenarioContext): Promise<void> {
     await reconnect('12345');
     console.log('Relog joined alpha directly');
 
-    // A Windows TCP reset (more likely behind ViaFabric) can hide the kick packet, and the logged reason races the
-    // client closing first; the old session ending while the new one spawns in alpha is the duplicate-login result.
-    const old = hand.bot;
-    old.on('error', () => {});
-    const ended = new Promise<void>((resolve, reject) => {
-      old.once('end', () => resolve());
-      AbortSignal.timeout(10_000).addEventListener('abort', () => reject(new Error('Duplicate login did not end the old session within 10 s')));
-    });
-    await Promise.all([ended, reconnect('12345')]);
-    console.log('Duplicate login replaced the old alpha session');
+    if (ctx.proxy) {
+      await assert.rejects(ctx.connect(users[0]!), /before spawn/);
+      console.log('Velocity rejected the duplicate login; the alpha session stayed');
+    } else {
+      // A Windows TCP reset (more likely behind ViaFabric) can hide the kick packet, and the logged reason races the
+      // client closing first; the old session ending while the new one spawns in alpha is the duplicate-login result.
+      const old = hand.bot;
+      old.on('error', () => {});
+      const ended = new Promise<void>((resolve, reject) => {
+        old.once('end', () => resolve());
+        AbortSignal.timeout(10_000).addEventListener('abort', () => reject(new Error('Duplicate login did not end the old session within 10 s')));
+      });
+      await Promise.all([ended, reconnect('12345')]);
+      console.log('Duplicate login replaced the old alpha session');
+    }
 
     await disconnect();
     const deadline = performance.now() + 30_000;

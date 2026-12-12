@@ -117,6 +117,11 @@ export default async function social(ctx: ScenarioContext): Promise<void> {
     bot.chat('/world tp main');
     await destinationConfig;
     await until(() => a.session.bot.players[bob] === undefined, 'Bob remained listed while in transit');
+    if (ctx.proxy) {
+      await assert.rejects(ctx.connect(bob), /before spawn/);
+      console.log('Velocity rejected the duplicate login of the moving Bob');
+      return;
+    }
     // A Windows TCP reset can hide the kick packet; the session ending with one left and one joined message is the result.
     const ended = Promise.withResolvers<void>();
     bot.once('end', () => ended.resolve());

@@ -44,6 +44,7 @@ async function run(): Promise<void> {
       mc,
       port,
       logFile: resolve(runDir, 'logs/latest.log'),
+      proxy: modSet?.velocity ?? false,
       connect: (username) => connect({ port, username, version }),
     };
     await imported.default(context);

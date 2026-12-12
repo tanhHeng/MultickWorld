@@ -21,6 +21,8 @@ export interface ScenarioContext {
   readonly port: number;
   /** Absolute path of the server's `logs/latest.log` for this run. */
   readonly logFile: string;
+  /** Bots connect through Velocity, which in offline mode rejects a second login itself before the server sees it. */
+  readonly proxy: boolean;
   /** Connects a bot; `username` must be listed in the scenario module's `users`. */
   connect(username: string): Promise<BotSession>;
 }
