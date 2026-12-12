@@ -19,7 +19,7 @@ async function run(): Promise<void> {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`Invalid port: ${values.port}`);
   const imported = await import(`./scenarios/${values.scenario}.ts`) as ScenarioModule;
   await prepareRunDir(values.mc, port, imported.users);
-  const server = await startServer(values.mc, 900_000);
+  const server = await startServer(values.mc, 900_000, imported.systemProperties ?? {});
   try {
     const context: ScenarioContext = {
       mc: values.mc,

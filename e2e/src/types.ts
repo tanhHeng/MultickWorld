@@ -27,6 +27,8 @@ export interface ScenarioContext {
 export interface ScenarioModule {
   /** Offline usernames the scenario connects with; all are opped at level 4 before the server starts. */
   readonly users: readonly string[];
+  /** `multickworld.<key>` JVM system properties for the server run, e.g. `{ idleStopSeconds: '10' }`. */
+  readonly systemProperties?: Readonly<Record<string, string>>;
   /** Throws on any failed expectation. */
   default(ctx: ScenarioContext): Promise<void>;
 }

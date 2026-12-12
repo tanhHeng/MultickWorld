@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
@@ -15,9 +15,11 @@ function offlineUuid(name: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+/** Writes eula, offline mode, port and ops, and deletes the previous run's save so every run starts from a new world. */
 export async function prepareRunDir(mc: string, port: number, ops: readonly string[]): Promise<void> {
   const runDir = resolve(repoRoot, 'versions', mc, 'run');
   await mkdir(runDir, { recursive: true });
+  await rm(resolve(runDir, 'world'), { recursive: true, force: true });
   await writeFile(resolve(runDir, 'eula.txt'), 'eula=true\n');
 
   const propertiesPath = resolve(runDir, 'server.properties');
@@ -40,14 +42,13 @@ export async function prepareRunDir(mc: string, port: number, ops: readonly stri
   })), null, 2)}\n`);
 }
 
-export function startServer(mc: string, timeoutMs: number): Promise<ServerHandle> {
+export function startServer(mc: string, timeoutMs: number, systemProperties: Readonly<Record<string, string>>): Promise<ServerHandle> {
   const started = Promise.withResolvers<ServerHandle>();
   const exited = Promise.withResolvers<number | null>();
   const windows = process.platform === 'win32';
   const command = windows ? 'cmd.exe' : './gradlew';
-  const args = windows
-    ? ['/d', '/s', '/c', `gradlew.bat :${mc}:runServer --console=plain`]
-    : [`:${mc}:runServer`, '--console=plain'];
+  const gradleArgs = [`:${mc}:runServer`, '--console=plain', ...Object.entries(systemProperties).map(([key, value]) => `-Pmultickworld.${key}=${value}`)];
+  const args = windows ? ['/d', '/s', '/c', `gradlew.bat ${gradleArgs.join(' ')}`] : gradleArgs;
   const child = spawn(command, args, { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'], detached: !windows });
   let output = '';
   let settled = false;
