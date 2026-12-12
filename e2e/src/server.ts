@@ -12,10 +12,11 @@ function offlineUuid(name: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** Writes eula, offline mode, port and ops, and deletes the previous run's save so every run starts from a new world. */
+/** Writes eula, offline mode, port and ops, and deletes the previous run's save and admin lists so every run starts fresh. */
 export async function prepareRunDir(runDir: string, port: number, ops: readonly string[]): Promise<void> {
   await mkdir(runDir, { recursive: true });
-  await rm(resolve(runDir, 'world'), { recursive: true, force: true });
+  await Promise.all(['world', 'banned-players.json', 'banned-ips.json', 'whitelist.json']
+    .map((name) => rm(resolve(runDir, name), { recursive: true, force: true })));
   await writeFile(resolve(runDir, 'eula.txt'), 'eula=true\n');
 
   const propertiesPath = resolve(runDir, 'server.properties');
