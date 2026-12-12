@@ -7,8 +7,15 @@ import java.nio.file.Path;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.function.Consumer;
+//? if >=1.21.2 {
 import net.fabricmc.fabric.api.resource.v1.DataResourceStore;
 import net.fabricmc.fabric.impl.resource.FabricDataResourceStoreHolder;
+//?} else {
+/*import com.mojang.authlib.GameProfile;
+import com.multickworld.world.mixin.ReloadableServerResourcesAccessor;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.ReloadableServerResources;
+*///?}
 import net.minecraft.CrashReport;
 import net.minecraft.SystemReport;
 import net.minecraft.commands.Commands;
@@ -19,20 +26,36 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.WorldLoader;
 import net.minecraft.server.WorldStem;
 import net.minecraft.server.level.ServerLevel;
+//? if >=1.21.2 {
 import net.minecraft.server.level.progress.LoggingLevelLoadListener;
+//?} else {
+/*import net.minecraft.server.level.progress.LoggerChunkProgressListener;
+*///?}
 import net.minecraft.server.packs.repository.PackRepository;
+//? if >=1.21.2 {
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionSet;
+//?}
 import net.minecraft.server.players.IpBanList;
+//? if >=1.21.2 {
 import net.minecraft.server.players.NameAndId;
+//?}
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.server.players.ServerOpList;
 import net.minecraft.server.players.UserBanList;
 import net.minecraft.server.players.UserWhiteList;
+//? if >=1.21.2 {
 import net.minecraft.util.Util;
+//?} else {
+/*import net.minecraft.Util;
+*///?}
 import net.minecraft.util.debugchart.SampleLogger;
 import net.minecraft.world.level.LevelSettings;
+//? if >=1.21.2 {
 import net.minecraft.world.level.gamerules.GameRules;
+//?} else {
+/*import net.minecraft.world.level.GameRules;
+*///?}
 import net.minecraft.world.level.levelgen.WorldDimensions;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.LevelStorageSource;
@@ -49,26 +72,44 @@ public final class ChildServer extends MinecraftServer {
 
     private ChildServer(Thread thread, WorldName name, MinecraftServer main, LevelStorageAccess storage,
             PackRepository packs, WorldStem stem, boolean create, Consumer<ChildServer> ready) {
-        super(thread, storage, packs, stem, Proxy.NO_PROXY, main.getFixerUpper(), main.services(),
+        super(thread, storage, packs, stem, Proxy.NO_PROXY, main.getFixerUpper(), main.services,
+                //? if >=1.21.2 {
                 LoggingLevelLoadListener.forDedicatedServer());
+                //?} else {
+                /*LoggerChunkProgressListener::createFromGameruleRadius);
+                *///?}
         this.name = name;
         this.main = main;
         this.create = create;
         this.ready = ready;
         PlayerList admin = main.getPlayerList();
+        //? if >=1.21.2 {
         setPlayerList(new PlayerList(this, registries(), playerDataStorage, notificationManager()) {
+        //?} else {
+        /*setPlayerList(new PlayerList(this, registries(), playerDataStorage, main.getMaxPlayers()) {
+        *///?}
             @Override public ServerOpList getOps() { return admin.getOps(); }
             @Override public UserBanList getBans() { return admin.getBans(); }
             @Override public IpBanList getIpBans() { return admin.getIpBans(); }
             @Override public UserWhiteList getWhiteList() { return admin.getWhiteList(); }
             @Override public boolean isUsingWhitelist() { return admin.isUsingWhitelist(); }
+            //? if >=1.21.2 {
             @Override public boolean isWhiteListed(NameAndId player) { return admin.isWhiteListed(player); }
             @Override public boolean isOp(NameAndId player) { return admin.isOp(player); }
             @Override public boolean canBypassPlayerLimit(NameAndId player) { return admin.canBypassPlayerLimit(player); }
+            //?} else {
+            /*@Override public boolean isWhiteListed(GameProfile player) { return admin.isWhiteListed(player); }
+            @Override public boolean isOp(GameProfile player) { return admin.isOp(player); }
+            @Override public boolean canBypassPlayerLimit(GameProfile player) { return admin.canBypassPlayerLimit(player); }
+            *///?}
             @Override public int getMaxPlayers() { return admin.getMaxPlayers(); }
             @Override public int getViewDistance() { return admin.getViewDistance(); }
             @Override public int getSimulationDistance() { return admin.getSimulationDistance(); }
         });
+        //? if <1.21.2 {
+        /*getPlayerList().setViewDistance(admin.getViewDistance());
+        getPlayerList().setSimulationDistance(admin.getSimulationDistance());
+        *///?}
         setMotd(name.value());
     }
 
@@ -83,19 +124,35 @@ public final class ChildServer extends MinecraftServer {
             PackRepository packs = new PackRepository(sink -> main.getPackRepository().getSelectedPacks().forEach(sink));
             var init = new WorldLoader.InitConfig(
                     new WorldLoader.PackConfig(packs, main.getWorldData().getDataConfiguration(), false, false),
+                    //? if >=1.21.2 {
                     Commands.CommandSelection.DEDICATED, main.getFunctionCompilationPermissions());
+                    //?} else {
+                    /*Commands.CommandSelection.DEDICATED, main.getFunctionCompilationLevel());
+                    *///?}
             final WorldLoader.WorldDataSupplier<WorldData> supplier;
             if (create) {
                 var codec = WorldDimensions.CODEC.codec();
                 var dimensions = codec.encodeStart(RegistryOps.create(NbtOps.INSTANCE, main.registryAccess()),
+                        //? if >=1.21.2 {
                         new WorldDimensions(main.registryAccess().lookupOrThrow(Registries.LEVEL_STEM))).getOrThrow();
+                        //?} else {
+                        /*new WorldDimensions(main.registryAccess().registryOrThrow(Registries.LEVEL_STEM))).getOrThrow();
+                        *///?}
                 var options = main.getWorldData().worldGenOptions().withSeed(seed);
                 supplier = context -> {
                     var baked = codec.parse(RegistryOps.create(NbtOps.INSTANCE, context.datapackWorldgen()), dimensions)
+                            //? if >=1.21.2 {
                             .getOrThrow().bake(context.datapackDimensions().lookupOrThrow(Registries.LEVEL_STEM));
+                            //?} else {
+                            /*.getOrThrow().bake(context.datapackDimensions().registryOrThrow(Registries.LEVEL_STEM));
+                            *///?}
                     var configuration = context.dataConfiguration();
                     var settings = new LevelSettings(name.value(), main.getDefaultGameType(), main.isHardcore(),
+                            //? if >=1.21.2 {
                             main.getWorldData().getDifficulty(), false, new GameRules(configuration.enabledFeatures()), configuration);
+                            //?} else {
+                            /*main.getWorldData().getDifficulty(), false, new GameRules(), configuration);
+                            *///?}
                     var data = new PrimaryLevelData(settings, options, baked.specialWorldProperty(),
                             baked.lifecycle().add(context.datapackWorldgen().allRegistriesLifecycle()));
                     return new WorldLoader.DataLoadOutput<>(data, baked.dimensionsRegistryAccess());
@@ -104,7 +161,11 @@ public final class ChildServer extends MinecraftServer {
                 var saved = storage.getDataTag();
                 supplier = context -> {
                     var data = LevelStorageSource.getLevelDataAndDimensions(saved, context.dataConfiguration(),
+                            //? if >=1.21.2 {
                             context.datapackDimensions().lookupOrThrow(Registries.LEVEL_STEM), context.datapackWorldgen());
+                            //?} else {
+                            /*context.datapackDimensions().registryOrThrow(Registries.LEVEL_STEM), context.datapackWorldgen());
+                            *///?}
                     return new WorldLoader.DataLoadOutput<>(data.worldData(), data.dimensions().dimensionsRegistryAccess());
                 };
             }
@@ -148,7 +209,9 @@ public final class ChildServer extends MinecraftServer {
         if (startupFailure != null) {
             // Vanilla save assumes the overworld was fully initialized.
             try (var storage = storageSource; var packs = resources) {
+                //? if >=1.21.2 {
                 packetProcessor().close();
+                //?}
                 getConnection().stop();
                 for (ServerLevel level : getAllLevels()) {
                     try {
@@ -165,24 +228,48 @@ public final class ChildServer extends MinecraftServer {
         }
     }
 
+    //? if >=1.21.2 {
     @Override
     public <T> T getOrThrow(DataResourceStore.Key<T> key) {
         return ((FabricDataResourceStoreHolder) resources.managers()).fabric$getDataResourceStore().getOrThrow(key);
     }
+    //?} else {
+    /*/^* Children never bind static-registry tags or refresh global caches (D28). ^/
+    public static void bindOwnedTags(ReloadableServerResources resources) {
+        var registries = resources.fullRegistries().get();
+        var tags = ((ReloadableServerResourcesAccessor) resources).multickworld$tagManager();
+        for (var result : tags.getResult()) {
+            if (!BuiltInRegistries.REGISTRY.containsKey(result.key().location())) {
+                ReloadableServerResourcesAccessor.multickworld$bindTags(registries, result);
+            }
+        }
+    }
+    *///?}
 
     @Override public Path getServerDirectory() { return getWorldPath(LevelResource.ROOT); }
     @Override public boolean isDedicatedServer() { return false; }
     @Override public boolean isPublished() { return false; }
     @Override public boolean shouldRconBroadcast() { return false; }
     @Override public boolean shouldInformAdmins() { return false; }
+    //? if >=1.21.2 {
     @Override public boolean useNativeTransport() { return false; }
+    //?} else {
+    /*@Override public boolean isEpollEnabled() { return false; }
+    @Override public boolean isCommandBlockEnabled() { return main.isCommandBlockEnabled(); }
+    *///?}
     @Override public int getRateLimitPacketsPerSecond() { return 0; }
     @Override public int getMaxPlayers() { return main.getMaxPlayers(); }
     @Override public boolean enforceSecureProfile() { return main.enforceSecureProfile(); }
     @Override public Optional<ServerResourcePackInfo> getServerResourcePack() { return main.getServerResourcePack(); }
+    //? if >=1.21.2 {
     @Override public boolean isSingleplayerOwner(NameAndId player) { return false; }
     @Override public LevelBasedPermissionSet operatorUserPermissions() { return main.operatorUserPermissions(); }
     @Override public PermissionSet getFunctionCompilationPermissions() { return main.getFunctionCompilationPermissions(); }
+    //?} else {
+    /*@Override public boolean isSingleplayerOwner(GameProfile player) { return false; }
+    @Override public int getOperatorUserPermissionLevel() { return main.getOperatorUserPermissionLevel(); }
+    @Override public int getFunctionCompilationLevel() { return main.getFunctionCompilationLevel(); }
+    *///?}
     @Override public boolean isTickTimeLoggingEnabled() { return false; }
     @Override protected SampleLogger getTickTimeLogger() { throw new UnsupportedOperationException("Child has no tick sample subscribers"); }
     @Override public SystemReport fillServerSystemReport(SystemReport report) { return report; }

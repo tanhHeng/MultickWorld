@@ -14,7 +14,12 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.players.PlayerList;
+//? if >=1.21.2 {
 import net.minecraft.util.Util;
+//?} else {
+/*import net.minecraft.Util;
+import net.minecraft.server.TickTask;
+*///?}
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -49,7 +54,11 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
     private void multickworld$handoff(ServerboundConfigurationAcknowledgedPacket packet, CallbackInfo ci) {
         MinecraftServer destination = multickworld$destination;
         if (destination == null) return;
+        //? if >=1.21.2 {
         PacketUtils.ensureRunningOnSameThread(packet, (ServerGamePacketListenerImpl) (Object) this, server.packetProcessor());
+        //?} else {
+        /*PacketUtils.ensureRunningOnSameThread(packet, (ServerGamePacketListenerImpl) (Object) this, server);
+        *///?}
         ci.cancel();
         if (Util.getMillis() >= multickworld$deadline) {
             multickworld$timeout();
@@ -70,7 +79,11 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
         ci.cancel();
         if (Util.getMillis() >= multickworld$deadline) {
             // Close after Connection.tick, so the list removes the socket before dispatching onDisconnect.
+            //? if >=1.21.2 {
             server.schedule(server.wrapRunnable(this::multickworld$timeout));
+            //?} else {
+            /*server.tell(new TickTask(server.getTickCount(), this::multickworld$timeout));
+            *///?}
         }
     }
 

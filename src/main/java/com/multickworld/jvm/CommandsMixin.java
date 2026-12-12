@@ -46,8 +46,14 @@ abstract class CommandsMixin {
         var main = child.main();
         main.execute(() -> {
             if (!main.isSameThread() || !main.isRunning()) return;
+            //? if >=1.21.2 {
             var routed = new CommandSourceStack(feedback, Vec3.atLowerCornerOf(main.getRespawnData().pos()), Vec2.ZERO,
                     main.overworld(), source.permissions(), source.getTextName(), source.getDisplayName(), main, null);
+            //?} else {
+            /*var routed = new CommandSourceStack(feedback, Vec3.atLowerCornerOf(main.overworld().getSharedSpawnPos()), Vec2.ZERO,
+                    main.overworld(), ((CommandSourceStackMixin) source).multickworld$permissionLevel(),
+                    source.getTextName(), source.getDisplayName(), main, null);
+            *///?}
             CommandResultCallback callback = source.callback();
             if (callback != CommandResultCallback.EMPTY) {
                 routed = routed.withCallback((ok, result) -> child.execute(() -> {

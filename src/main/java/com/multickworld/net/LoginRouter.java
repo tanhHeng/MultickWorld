@@ -34,7 +34,11 @@ public final class LoginRouter {
     public static void route(MinecraftServer main, Connection connection, CommonListenerCookie cookie) {
         main.executeIfPossible(() -> {
             if (!main.isSameThread() || !connection.isConnected()) return;
+            //? if >=1.21.2 {
             var world = lastWorlds.get(cookie.gameProfile().id());
+            //?} else {
+            /*var world = lastWorlds.get(cookie.gameProfile().getId());
+            *///?}
             var connections = main.getConnection().getConnections();
             if (world.isMain()) {
                 connections.remove(connection);

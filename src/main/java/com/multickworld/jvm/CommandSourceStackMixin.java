@@ -9,4 +9,8 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface CommandSourceStackMixin {
     @Accessor("source")
     CommandSource multickworld$source();
+    //? if <1.21.2 {
+    /*@Accessor("permissionLevel")
+    int multickworld$permissionLevel();
+    *///?}
 }

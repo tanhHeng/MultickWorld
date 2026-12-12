@@ -138,7 +138,11 @@ public final class Handoff {
                     : new ServerConfigurationPacketListenerImpl(server, connection, cookie) {
                         @Override public void handleConfigurationFinished(ServerboundFinishConfigurationPacket packet) {
                             super.handleConfigurationFinished(packet);
+                            //? if >=1.21.2 {
                             ServerPlayer player = server.getPlayerList().getPlayer(cookie.gameProfile().id());
+                            //?} else {
+                            /*ServerPlayer player = server.getPlayerList().getPlayer(cookie.gameProfile().getId());
+                            *///?}
                             if (player != null && connection.getPacketListener() == player.connection) player.sendSystemMessage(message);
                         }
                     };

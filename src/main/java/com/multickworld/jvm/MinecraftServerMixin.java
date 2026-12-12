@@ -9,7 +9,11 @@ import java.util.stream.Collectors;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.dedicated.DedicatedServer;
+//? if >=1.21.2 {
 import net.minecraft.server.players.NameAndId;
+//?} else {
+/*import com.mojang.authlib.GameProfile;
+*///?}
 import net.minecraft.server.players.StoredUserEntry;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -43,12 +47,20 @@ abstract class MinecraftServerMixin {
 
     @Inject(method = "kickUnlistedPlayers", at = @At("TAIL"))
     private void multickworld$kickUnlistedChildren(CallbackInfo ci) {
+        //? if >=1.21.2 {
         if (!((Object) this instanceof DedicatedServer main) || !main.isEnforceWhitelist() || !main.isUsingWhitelist()) return;
+        //?} else {
+        /*if (!((Object) this instanceof DedicatedServer main) || !main.isEnforceWhitelist()) return;
+        *///?}
         WorldManager worlds = WorldManager.get();
         var running = worlds.running();
         if (running.size() == 1) return;
         var allowed = main.getPlayerList().getWhiteList().getEntries().stream()
+                //? if >=1.21.2 {
                 .map(StoredUserEntry::getUser).map(NameAndId::id).collect(Collectors.toSet());
+                //?} else {
+                /*.map(StoredUserEntry::getUser).map(GameProfile::getId).collect(Collectors.toSet());
+                *///?}
         for (MinecraftServer child : running) {
             if (child == main) continue;
             child.execute(() -> {

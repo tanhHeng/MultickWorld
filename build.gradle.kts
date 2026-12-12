@@ -8,7 +8,7 @@ val mcVersion = stonecutter.current.version
 val javaVersion = prop("java_version").toInt()
 
 // Versions not ported yet (plan Phase 4) build nothing; move the bound down as each port lands.
-val ported = stonecutter.eval(mcVersion, ">=1.21.11")
+val ported = stonecutter.eval(mcVersion, ">=1.21.1")
 if (!ported) tasks.configureEach { enabled = false }
 
 version = "${prop("mod_version")}+$mcVersion"

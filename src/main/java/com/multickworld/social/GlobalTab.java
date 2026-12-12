@@ -19,8 +19,12 @@ import net.minecraft.server.players.PlayerList;
 public final class GlobalTab {
     private static final Set<MinecraftServer> PENDING = ConcurrentHashMap.newKeySet();
     private static final EnumSet<Action> ACTIONS = EnumSet.of(Action.ADD_PLAYER, Action.UPDATE_GAME_MODE,
+            //? if >=1.21.2 {
             Action.UPDATE_LISTED, Action.UPDATE_LATENCY, Action.UPDATE_DISPLAY_NAME, Action.UPDATE_HAT,
             Action.UPDATE_LIST_ORDER);
+            //?} else {
+            /*Action.UPDATE_LISTED, Action.UPDATE_LATENCY, Action.UPDATE_DISPLAY_NAME);
+            *///?}
 
     private GlobalTab() {
     }

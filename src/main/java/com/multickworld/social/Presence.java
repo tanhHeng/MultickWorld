@@ -7,6 +7,9 @@ import java.util.Map;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.Connection;
+//? if <1.21.2 {
+/*import net.minecraft.network.PacketSendListener;
+*///?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
@@ -130,7 +133,11 @@ public final class Presence {
         var packet = new ClientboundDisconnectPacket(reason);
         for (Connection connection : duplicates) {
             connection.setReadOnly();
+            //? if >=1.21.2 {
             connection.send(packet, future -> connection.disconnect(reason));
+            //?} else {
+            /*connection.send(packet, PacketSendListener.thenRun(() -> connection.disconnect(reason)));
+            *///?}
         }
         return true;
     }

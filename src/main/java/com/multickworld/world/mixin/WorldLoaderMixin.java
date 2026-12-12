@@ -6,16 +6,22 @@ import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mojang.datafixers.util.Pair;
 import com.multickworld.world.ChildServer;
+//? if >=1.21.2 {
 import java.util.List;
+//?}
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+//? if >=1.21.2 {
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
+//?}
 import net.minecraft.server.ReloadableServerResources;
 import net.minecraft.server.WorldLoader;
 import net.minecraft.server.packs.resources.CloseableResourceManager;
+//? if >=1.21.2 {
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.tags.TagLoader;
+//?}
 import net.minecraft.world.level.WorldDataConfiguration;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,6 +29,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(WorldLoader.class)
 abstract class WorldLoaderMixin {
+    //? if >=1.21.2 {
     // A second tag preparation creates new unbound sets instead of reusing main's published sets.
     @Redirect(method = "load", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/tags/TagLoader;loadTagsForExistingRegistries(Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/core/RegistryAccess;)Ljava/util/List;"))
@@ -30,13 +37,23 @@ abstract class WorldLoaderMixin {
             @Local(argsOnly = true) WorldLoader.ResultFactory<?, ?> factory) {
         return ChildServer.class.isNestmateOf(factory.getClass()) ? List.of() : TagLoader.loadTagsForExistingRegistries(resources, registries);
     }
+    //?}
 
     // The final load stage captures the result factory supplied by ChildServer.start.
     @Redirect(method = "method_42097", at = @At(value = "INVOKE",
+            //? if >=1.21.2 {
             target = "Lnet/minecraft/server/ReloadableServerResources;updateStaticRegistryTags()V"))
+            //?} else {
+            /*target = "Lnet/minecraft/server/ReloadableServerResources;updateRegistryTags()V"))
+            *///?}
     private static void multickworld$applyMainTags(ReloadableServerResources resources,
             @Local(argsOnly = true) WorldLoader.ResultFactory<?, ?> factory) {
+        //? if >=1.21.2 {
         if (!ChildServer.class.isNestmateOf(factory.getClass())) resources.updateStaticRegistryTags();
+        //?} else {
+        /*if (ChildServer.class.isNestmateOf(factory.getClass())) ChildServer.bindOwnedTags(resources);
+        else resources.updateRegistryTags();
+        *///?}
     }
 
     @ModifyExpressionValue(method = "load", at = @At(value = "INVOKE",

@@ -4,7 +4,9 @@ import com.multickworld.net.LoginRouter;
 import com.mojang.authlib.GameProfile;
 import com.multickworld.social.Presence;
 import java.util.Objects;
+//? if >=1.21.2 {
 import java.util.UUID;
+//?}
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.login.ServerboundLoginAcknowledgedPacket;
 import net.minecraft.server.MinecraftServer;
@@ -42,13 +44,23 @@ abstract class ServerLoginPacketListenerMixin {
     }
 
     @Redirect(method = "verifyLoginAndFinishConnectionSetup", at = @At(value = "INVOKE",
+    //? if >=1.21.2 {
             target = "Lnet/minecraft/server/players/PlayerList;disconnectAllPlayersWithProfile(Ljava/util/UUID;)Z"))
     private boolean multickworld$disconnectDuplicate(PlayerList players, UUID id) {
         return Presence.disconnectDuplicates(id);
+    //?} else {
+            /*target = "Lnet/minecraft/server/players/PlayerList;disconnectAllPlayersWithProfile(Lcom/mojang/authlib/GameProfile;)Z"))
+    private boolean multickworld$disconnectDuplicate(PlayerList players, GameProfile profile) {
+        return Presence.disconnectDuplicates(profile.getId());
+    *///?}
     }
 
     @Inject(method = "isPlayerAlreadyInWorld", at = @At("HEAD"), cancellable = true)
     private void multickworld$waitForDuplicate(GameProfile profile, CallbackInfoReturnable<Boolean> result) {
+        //? if >=1.21.2 {
         result.setReturnValue(Presence.isOnline(profile.id()));
+        //?} else {
+        /*result.setReturnValue(Presence.isOnline(profile.getId()));
+        *///?}
     }
 }
