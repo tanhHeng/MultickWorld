@@ -2,6 +2,7 @@ package com.multickworld;
 
 import com.multickworld.command.WorldCommand;
 import com.multickworld.net.LoginRouter;
+import com.multickworld.social.GlobalTab;
 import com.multickworld.world.WorldManager;
 import net.fabricmc.api.ModInitializer;
 import org.slf4j.Logger;
@@ -14,6 +15,7 @@ public final class MultickWorld implements ModInitializer {
     public void onInitialize() {
         WorldManager.install();
         LoginRouter.install();
+        GlobalTab.install();
         WorldCommand.register();
     }
 }

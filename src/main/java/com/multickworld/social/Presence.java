@@ -1,0 +1,137 @@
+package com.multickworld.social;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerCommonPacketListenerImpl;
+import net.minecraft.server.players.PlayerList;
+
+/** Tracks a connection from its first placement through reconfiguration and final disconnect. */
+public final class Presence {
+    private static final Map<Connection, Session> SESSIONS = new HashMap<>();
+
+    private Presence() {
+    }
+
+    private static final class Session {
+        final UUID id;
+        Component leave;
+        Placement placement;
+
+        Session(UUID id) {
+            this.id = id;
+        }
+    }
+
+    // The sent map belongs to the placement's world thread and survives packet refreshes, not moves.
+    record Placement(MinecraftServer world, ClientboundPlayerInfoUpdatePacket packet,
+                     Map<UUID, ClientboundPlayerInfoUpdatePacket> sent) {
+    }
+
+    /** Returns an immutable snapshot of placed players and their worlds. */
+    public static synchronized Map<UUID, MinecraftServer> worlds() {
+        Map<UUID, MinecraftServer> worlds = new HashMap<>();
+        for (Session session : SESSIONS.values()) {
+            if (session.placement != null) worlds.put(session.id, session.placement.world());
+        }
+        return Map.copyOf(worlds);
+    }
+
+    static synchronized Map<UUID, Placement> placements() {
+        Map<UUID, Placement> placements = new HashMap<>();
+        for (Session session : SESSIONS.values()) {
+            if (session.placement != null) placements.put(session.id, session.placement);
+        }
+        return placements;
+    }
+
+    /** Mixin linkage for announcing a connection's placement after vanilla updates the roster. */
+    public static void placed(MinecraftServer world, Connection connection, ServerPlayer player, Component joined) {
+        var placement = new Placement(world, GlobalTab.packet(player), new HashMap<>());
+        Component name = player.getDisplayName();
+        boolean first;
+        synchronized (Presence.class) {
+            Session session = SESSIONS.get(connection);
+            first = session == null;
+            if (first) {
+                session = new Session(player.getUUID());
+                SESSIONS.put(connection, session);
+            }
+            session.leave = Component.translatable("multiplayer.player.left", name).withStyle(ChatFormatting.YELLOW);
+            session.placement = placement;
+        }
+        GlobalChat.announce(world, first ? joined : GlobalChat.moved(world, name));
+        GlobalTab.changed();
+    }
+
+    /** Mixin linkage for retaining vanilla's leave component before discarding a play listener. */
+    public static synchronized void rememberLeave(Connection connection, Component leave) {
+        Session session = SESSIONS.get(connection);
+        if (session != null) session.leave = leave;
+    }
+
+    /** Mixin linkage for clearing a connection's placement after removing it from the roster. */
+    public static void moving(Connection connection) {
+        synchronized (Presence.class) {
+            Session session = SESSIONS.get(connection);
+            if (session == null) return;
+            session.placement = null;
+        }
+        GlobalTab.changed();
+    }
+
+    /** Mixin linkage for final disconnects, including connections without a play roster. */
+    public static void disconnected(Connection connection, MinecraftServer world) {
+        Session session;
+        synchronized (Presence.class) {
+            session = SESSIONS.remove(connection);
+        }
+        if (session == null) return;
+        GlobalChat.announce(world, session.leave);
+        GlobalTab.changed();
+    }
+
+    static synchronized boolean refresh(ServerPlayer player) {
+        Session session = SESSIONS.get(player.connection.connection);
+        if (session == null || session.placement == null) return false;
+        Placement old = session.placement;
+        session.placement = new Placement(old.world(), GlobalTab.packet(player), old.sent());
+        return true;
+    }
+
+    /** Mixin linkage for vanilla's duplicate-login wait check. */
+    public static synchronized boolean isOnline(UUID id) {
+        for (Session session : SESSIONS.values()) if (session.id.equals(id)) return true;
+        return false;
+    }
+
+    /** Mixin linkage for evicting old sessions in either play or configuration. */
+    public static boolean disconnectDuplicates(UUID id) {
+        List<Connection> duplicates = null;
+        synchronized (Presence.class) {
+            for (var entry : SESSIONS.entrySet()) {
+                if (!entry.getValue().id.equals(id)) continue;
+                if (duplicates == null) duplicates = new ArrayList<>();
+                duplicates.add(entry.getKey());
+            }
+        }
+        if (duplicates == null) return false;
+        // The common disconnect packet is valid in both play and configuration.
+        Component reason = PlayerList.DUPLICATE_LOGIN_DISCONNECT_MESSAGE;
+        var packet = new ClientboundDisconnectPacket(reason);
+        for (Connection connection : duplicates) {
+            connection.setReadOnly();
+            connection.send(packet, future -> connection.disconnect(reason));
+        }
+        return true;
+    }
+}

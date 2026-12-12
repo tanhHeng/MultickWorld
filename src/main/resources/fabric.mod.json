@@ -10,7 +10,7 @@
   "entrypoints": {
     "main": ["com.multickworld.MultickWorld"]
   },
-  "mixins": ["${mod_id}.world.mixins.json", "${mod_id}.net.mixins.json", "${mod_id}.jvm.mixins.json"],
+  "mixins": ["${mod_id}.world.mixins.json", "${mod_id}.net.mixins.json", "${mod_id}.jvm.mixins.json", "${mod_id}.social.mixins.json"],
   "accessWidener": "${mod_id}.accesswidener",
   "depends": {
     "fabricloader": ">=${loader_version}",

@@ -1,6 +1,7 @@
 package com.multickworld.net.mixin;
 
 import com.multickworld.net.Handoff;
+import com.multickworld.social.Presence;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
@@ -12,6 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.server.players.PlayerList;
 import net.minecraft.util.Util;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -19,6 +21,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ServerGamePacketListenerImpl.class)
@@ -74,6 +77,18 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
     @Unique
     private void multickworld$timeout() {
         connection.disconnect(Component.translatable("disconnect.timeout"));
+    }
+
+    @Redirect(method = "removePlayerFromWorld", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/players/PlayerList;broadcastSystemMessage(Lnet/minecraft/network/chat/Component;Z)V"))
+    private void multickworld$captureLeave(PlayerList list, Component message, boolean overlay) {
+        Presence.rememberLeave(connection, message);
+    }
+
+    @Inject(method = "switchToConfig", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+            target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;removePlayerFromWorld()V"))
+    private void multickworld$markInTransit(CallbackInfo ci) {
+        Presence.moving(connection);
     }
 
     @Inject(method = "removePlayerFromWorld", at = @At("HEAD"), cancellable = true)

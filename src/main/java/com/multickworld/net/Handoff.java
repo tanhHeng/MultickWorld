@@ -1,5 +1,6 @@
 package com.multickworld.net;
 
+import com.multickworld.social.Presence;
 import com.multickworld.world.WorldManager;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -48,18 +49,29 @@ public final class Handoff {
     public static void claimAfterMove(MinecraftServer destination, Connection connection, CommonListenerCookie cookie) {
         WorldManager worlds = WorldManager.get();
         claim(destination, connection, cookie, null, () -> {
-            if (destination == worlds.main()) connection.disconnect(SHUTDOWN);
+            if (destination == worlds.main()) closeUnclaimed(connection);
             else claimMain(worlds.main(), connection, cookie,
                     Component.literal("World " + worlds.nameOf(destination) + " is no longer running"));
         });
     }
 
     static void claimMain(MinecraftServer main, Connection connection, CommonListenerCookie cookie, Component message) {
-        claim(main, connection, cookie, message, () -> connection.disconnect(SHUTDOWN));
+        claim(main, connection, cookie, message, () -> closeUnclaimed(connection));
     }
 
     static void claim(MinecraftServer server, Connection connection, CommonListenerCookie cookie, Component message, Runnable rejected) {
         new Claim(server, connection, cookie, message, rejected).schedule();
+    }
+
+    private static void closeUnclaimed(Connection connection) {
+        connection.disconnect(SHUTDOWN);
+        forgetUnclaimed(connection);
+    }
+
+    private static void forgetUnclaimed(Connection connection) {
+        if (connection.getPacketListener() instanceof ServerGamePacketListenerImpl play) {
+            Presence.disconnected(connection, play.server);
+        }
     }
 
     /** Mixin linkage for closing sockets and rejecting claims that will not be ticked again. */
@@ -74,7 +86,8 @@ public final class Handoff {
             while (iterator.hasNext()) {
                 Connection connection = iterator.next();
                 // Vanilla saves and disconnects players still in the play roster after stopping the listener.
-                if (connection.getPacketListener() instanceof ServerGamePacketListenerImpl play && !play.player.isRemoved()) continue;
+                if (connection.isConnected() && connection.getPacketListener() instanceof ServerGamePacketListenerImpl play
+                        && !play.player.isRemoved()) continue;
                 iterator.remove();
                 connection.disconnect(SHUTDOWN);
                 if (!connection.disconnectionHandled) connection.handleDisconnection();
@@ -117,7 +130,10 @@ public final class Handoff {
                 rejected.run();
                 return;
             }
-            if (!connection.isConnected()) return;
+            if (!connection.isConnected()) {
+                forgetUnclaimed(connection);
+                return;
+            }
             var configuration = message == null ? new ServerConfigurationPacketListenerImpl(server, connection, cookie)
                     : new ServerConfigurationPacketListenerImpl(server, connection, cookie) {
                         @Override public void handleConfigurationFinished(ServerboundFinishConfigurationPacket packet) {

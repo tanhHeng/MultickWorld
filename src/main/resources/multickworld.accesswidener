@@ -4,3 +4,5 @@ accessible field net/minecraft/server/MinecraftServer resources Lnet/minecraft/s
 accessible field net/minecraft/server/ReloadableServerResources postponedTags Ljava/util/List;
 accessible class net/minecraft/server/network/ServerLoginPacketListenerImpl$State
 accessible field net/minecraft/network/Connection disconnectionHandled Z
+accessible field net/minecraft/server/network/ServerCommonPacketListenerImpl server Lnet/minecraft/server/MinecraftServer;
+accessible field net/minecraft/server/network/ServerCommonPacketListenerImpl connection Lnet/minecraft/network/Connection;

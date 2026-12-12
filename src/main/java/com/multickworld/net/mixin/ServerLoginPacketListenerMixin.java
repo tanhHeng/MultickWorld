@@ -2,6 +2,7 @@ package com.multickworld.net.mixin;
 
 import com.multickworld.net.LoginRouter;
 import com.mojang.authlib.GameProfile;
+import com.multickworld.social.Presence;
 import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.network.Connection;
@@ -43,12 +44,11 @@ abstract class ServerLoginPacketListenerMixin {
     @Redirect(method = "verifyLoginAndFinishConnectionSetup", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/players/PlayerList;disconnectAllPlayersWithProfile(Ljava/util/UUID;)Z"))
     private boolean multickworld$disconnectDuplicate(PlayerList players, UUID id) {
-        boolean inMain = players.disconnectAllPlayersWithProfile(id);
-        return LoginRouter.disconnectChildDuplicate(server, id) || inMain;
+        return Presence.disconnectDuplicates(id);
     }
 
-    @Inject(method = "isPlayerAlreadyInWorld", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "isPlayerAlreadyInWorld", at = @At("HEAD"), cancellable = true)
     private void multickworld$waitForDuplicate(GameProfile profile, CallbackInfoReturnable<Boolean> result) {
-        if (LoginRouter.isOnline(profile.id())) result.setReturnValue(true);
+        result.setReturnValue(Presence.isOnline(profile.id()));
     }
 }
