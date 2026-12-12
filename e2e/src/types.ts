@@ -25,6 +25,17 @@ export interface ScenarioContext {
   readonly proxy: boolean;
   /** Connects a bot; `username` must be listed in the scenario module's `users`. */
   connect(username: string): Promise<BotSession>;
+  /**
+   * `--prod` without Velocity only: stops the server, removes MultickWorld from `mods/` and starts it again on the same run dir;
+   * `save` opens another save instead, e.g. a child world on its own. Later `connect` calls reach the relaunched server.
+   */
+  relaunchWithoutMod(save?: SaveLocation): Promise<void>;
+}
+
+/** A save opened by vanilla's `--universe <universe> --world <world>`; `universe` is relative to the run dir. */
+export interface SaveLocation {
+  readonly universe: string;
+  readonly world: string;
 }
 
 /** Shape of every module in `src/scenarios/`. */

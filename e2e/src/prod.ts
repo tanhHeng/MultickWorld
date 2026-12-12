@@ -1,12 +1,12 @@
 import { execFile, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { FABRIC_API } from './mods.ts';
 import { prepareRunDir, startServer } from './server.ts';
-import type { ModSet, ScenarioModule, ServerHandle } from './types.ts';
+import type { ModSet, SaveLocation, ScenarioModule, ServerHandle } from './types.ts';
 
 const cacheDir = resolve(import.meta.dirname, '../.cache');
 const installerVersion = '1.1.2';
@@ -60,6 +60,18 @@ export default async function startProduction(repoRoot: string, runDir: string, 
       return status;
     }),
   };
+}
+
+/** Starts the backend again on `runDir` without MultickWorld; Fabric API and the mod set stay installed. */
+export async function relaunchWithoutMod(repoRoot: string, runDir: string, mc: string, save: SaveLocation | undefined,
+  timeoutMs: number): Promise<ServerHandle> {
+  const properties = await readFile(resolve(repoRoot, 'gradle.properties'), 'utf8');
+  const launcher = await fabricLauncher(mc, gradleProperty(properties, 'loader_version'));
+  const modsDir = resolve(runDir, 'mods');
+  await Promise.all((await readdir(modsDir)).filter((name) => name.startsWith('multickworld-'))
+    .map((name) => rm(resolve(modsDir, name))));
+  const saveArgs = save ? ['--universe', save.universe, '--world', save.world] : [];
+  return startServer('java', ['-jar', launcher, 'nogui', ...saveArgs], runDir, timeoutMs, /Done \(/);
 }
 
 function gradleProperty(properties: string, key: string): string {

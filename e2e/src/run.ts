@@ -3,9 +3,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { connect } from './bot.ts';
 import { FABRIC_API, MOD_SETS } from './mods.ts';
-import startProduction from './prod.ts';
+import startProduction, { relaunchWithoutMod } from './prod.ts';
 import { prepareRunDir, startServer } from './server.ts';
-import type { ScenarioContext, ScenarioModule } from './types.ts';
+import type { ScenarioContext, ScenarioModule, ServerHandle } from './types.ts';
 
 const { values } = parseArgs({
   options: {
@@ -36,7 +36,7 @@ async function run(): Promise<void> {
   if (modSet?.velocity && port === 65535) throw new Error('Velocity requires a backend port at --port + 1');
   const imported = await import(`./scenarios/${scenario}.ts`) as ScenarioModule;
   const runDir = resolve(repoRoot, 'versions', mc, prod ? 'run-prod' : 'run');
-  const server = prod
+  let server = prod
     ? await startProduction(repoRoot, runDir, mc, port, imported, modSet, startupTimeout)
     : await startDev(mc, runDir, port, imported);
   try {
@@ -46,24 +46,33 @@ async function run(): Promise<void> {
       logFile: resolve(runDir, 'logs/latest.log'),
       proxy: modSet?.velocity ?? false,
       connect: (username) => connect({ port, username, version }),
+      relaunchWithoutMod: async (save) => {
+        if (!prod || modSet?.velocity) throw new Error('relaunchWithoutMod requires --prod without Velocity');
+        await stopServer(server, port, imported.users[0]!, version);
+        server = await relaunchWithoutMod(repoRoot, runDir, mc, save, startupTimeout);
+      },
     };
     await imported.default(context);
   } finally {
-    let stopper;
-    try {
-      stopper = await connect({ port, username: imported.users[0]!, version });
-      stopper.bot.chat('/stop');
-    } catch { /* The server may already be stopping or unreachable. */ }
-    const exit = await Promise.race([
-      server.exited.then(() => true),
-      sleep(60_000, false, { ref: false }),
-    ]);
-    if (!exit) {
-      server.kill();
-      await server.exited;
-    }
-    stopper?.close();
+    await stopServer(server, port, imported.users[0]!, version);
   }
+}
+
+async function stopServer(server: ServerHandle, port: number, username: string, version: string): Promise<void> {
+  let stopper;
+  try {
+    stopper = await connect({ port, username, version });
+    stopper.bot.chat('/stop');
+  } catch { /* The server may already be stopping or unreachable. */ }
+  const exit = await Promise.race([
+    server.exited.then(() => true),
+    sleep(60_000, false, { ref: false }),
+  ]);
+  if (!exit) {
+    server.kill();
+    await server.exited;
+  }
+  stopper?.close();
 }
 
 async function startDev(mc: string, runDir: string, port: number, scenario: ScenarioModule) {
