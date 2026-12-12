@@ -18,8 +18,10 @@ async function waitForLog(latest: string, pattern: RegExp): Promise<void> {
   }
 }
 
-async function ban(operator: BotSession, target: BotSession, name: string, latest: string, disconnect: RegExp): Promise<void> {
-  // A Windows TCP reset can hide the kick packet; require both the disconnect and its server-side reason.
+async function ban(operator: BotSession, target: BotSession, name: string, latest: string, disconnect: RegExp,
+  reconnect: () => Promise<BotSession>): Promise<void> {
+  // The logged disconnect reason races the client closing first, and a Windows TCP reset can hide the kick packet.
+  // Require the disconnect in the expected world, then prove the ban by main's login rejection, logged before sending.
   const { bot } = target;
   bot.on('error', () => {});
   const ended = Promise.withResolvers<string>();
@@ -33,6 +35,8 @@ async function ban(operator: BotSession, target: BotSession, name: string, lates
       operator.command(`ban ${name}`, new RegExp(`^Banned ${name}:`)),
     ]);
     await waitForLog(latest, disconnect);
+    await assert.rejects(reconnect());
+    await waitForLog(latest, new RegExp(`Disconnecting ${name} \\(.*\\): You are banned from this server`));
   } finally {
     bot.removeListener('end', ended.resolve);
   }
@@ -58,7 +62,7 @@ export default async function admin(ctx: ScenarioContext): Promise<void> {
     await other.command('time query gametime', denied);
     await operator.command('op mw_other', /^Made mw_other a server operator$/);
     await other.command('time query gametime', gameTime);
-    await ban(operator, other, 'mw_other', latest, /\[Server thread\/INFO\].* mw_other lost connection: You are banned from this server/);
+    await ban(operator, other, 'mw_other', latest, /\[Server thread\/INFO\].* mw_other lost connection: /, () => ctx.connect('mw_other'));
     await operator.command('pardon mw_other', /^Unbanned mw_other$/);
     other = await ctx.connect('mw_other');
     console.log('Alpha deopped, opped, banned, and pardoned the player in main');
@@ -67,7 +71,7 @@ export default async function admin(ctx: ScenarioContext): Promise<void> {
     await operator.command('time query gametime', denied);
     await other.command('op mw_admin', /^Made mw_admin a server operator$/);
     await operator.command('time query gametime', gameTime);
-    await ban(other, operator, 'mw_admin', latest, /\[World alpha\/INFO\].* mw_admin lost connection: You are banned from this server/);
+    await ban(other, operator, 'mw_admin', latest, /\[World alpha\/INFO\].* mw_admin lost connection: /, () => ctx.connect('mw_admin'));
     await other.command('pardon mw_admin', /^Unbanned mw_admin$/);
     operator = await ctx.connect('mw_admin');
     await operator.command('world tp alpha', /^You are already in world alpha$/);
