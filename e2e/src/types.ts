@@ -34,3 +34,11 @@ export interface ScenarioModule {
   /** Throws on any failed expectation. */
   default(ctx: ScenarioContext): Promise<void>;
 }
+
+/** One named compat set in `src/mods.ts`, selected with `--mods <name>` (production runs only, D25). */
+export interface ModSet {
+  /** Modrinth version IDs; each file is downloaded once into the cache and verified against Modrinth's sha512. */
+  readonly modrinth: readonly string[];
+  /** Puts a Velocity proxy (modern forwarding) in front of the server; bots connect to the proxy. */
+  readonly velocity?: boolean;
+}
