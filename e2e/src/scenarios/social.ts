@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { BotSession, ScenarioContext } from '../types.ts';
+
+export const users = ['mw_a', 'mw_b', 'mw_c'] as const;
+const [alice, bob, carol] = users;
+
+interface Observer {
+  session: BotSession;
+  lines: string[];
+}
+
+function observe(session: BotSession): Observer {
+  const lines: string[] = [];
+  session.bot.on('messagestr', line => { lines.push(line); });
+  return { session, lines };
+}
+
+async function until(predicate: () => boolean, message: string, timeout = 5_000) {
+  const deadline = performance.now() + timeout;
+  while (!predicate()) {
+    assert.ok(performance.now() < deadline, message);
+    await sleep(20);
+  }
+}
+
+async function onceEach(line: string, observers: readonly Observer[], timeout = 5_000) {
+  await Promise.all(observers.map(async ({ session, lines }) => {
+    const start = lines.length;
+    const label = `${session.bot.username}: ${line}`;
+    await until(() => lines.includes(line, start), `Missing ${label}`, timeout);
+    await sleep(1_000);
+    assert.equal(lines.slice(start).filter(message => message === line).length, 1, `Repeated ${label}`);
+  }));
+}
+
+async function move(session: BotSession, world: string) {
+  const { _client: client } = session.bot;
+  const socket = client.socket;
+  const signal = AbortSignal.timeout(15_000);
+  const arrived = Promise.all([once(client, 'login', { signal }), once(client, 'position', { signal })]);
+  session.bot.chat(`/world tp ${world}`);
+  await arrived;
+  assert.equal(client.socket, socket);
+  client.write('player_loaded', {});
+}
+
+export default async function social(ctx: ScenarioContext): Promise<void> {
+  const a = observe(await ctx.connect(alice));
+  let bobSession: BotSession | undefined;
+  let c: BotSession | undefined;
+  try {
+    bobSession = await ctx.connect(bob);
+    const b = observe(bobSession);
+    const both = [a, b];
+    const tabsMatch = () => a.session.bot.players[bob] !== undefined && b.session.bot.players[alice] !== undefined;
+    await b.session.command('world create alpha', /^Created world alpha$/, 30_000);
+    const starts = both.map(watch => watch.lines.length);
+    await Promise.all([onceEach('mw_b moved to world alpha', both, 15_000), move(b.session, 'alpha')]);
+    for (const [i, watch] of both.entries()) {
+      const lines = watch.lines.slice(starts[i]);
+      assert.ok(!lines.includes('mw_b left the game') && !lines.includes('mw_b joined the game'),
+        `${watch.session.bot.username} saw a join or leave during the move`);
+    }
+
+    for (const [sender, recipient, input, expected] of [
+      [a, b, 'hello from main', '<mw_a> hello from main'],
+      [b, a, 'hello from alpha', '<mw_b> hello from alpha'],
+      [a, b, '/say x', '[mw_a] x'],
+      [b, a, '/me waves', '* mw_b waves'],
+    ] as const) {
+      const relayed = onceEach(expected, [recipient]);
+      sender.session.bot.chat(input);
+      await relayed;
+    }
+    console.log('Move announcement and four decorated cross-world chat messages arrived exactly once');
+
+    await until(tabsMatch, 'The tabs did not include both players after the move');
+    await sleep(3_000);
+    assert.ok(tabsMatch(), 'A foreign tab entry disappeared');
+    b.session.bot.chat('/gamemode spectator mw_b');
+    await until(() => a.session.bot.players[bob]?.gamemode === 3, 'Main did not receive alpha’s spectator update');
+
+    const [joined] = await Promise.all([ctx.connect(carol).then(session => c = session), onceEach('mw_c joined the game', both)]);
+    await joined.command('world tp main', /^You are already in world main$/);
+    await until(() => both.every(watch => watch.session.bot.players[carol] !== undefined), 'Carol did not appear in both tabs');
+    const left = onceEach('mw_c left the game', both);
+    joined.close();
+    c = undefined;
+    await Promise.all([left, until(() => both.every(watch => watch.session.bot.players[carol] === undefined), 'Carol remained in a tab')]);
+    console.log('Both tabs tracked Carol’s join and leave; spectator mode crossed worlds');
+
+    for (const destination of ['main', 'alpha']) {
+      await move(b.session, destination);
+      await until(tabsMatch, `The tabs did not include both players after arrival in ${destination}`);
+    }
+
+    const interrupted = onceEach('mw_b left the game', [a]);
+    b.session.bot.chat('/world tp main');
+    b.session.close();
+    bobSession = undefined;
+    await Promise.all([interrupted, until(() => a.session.bot.players[bob] === undefined, 'Bob remained in the tab after disconnecting')]);
+    const [, rejoined] = await Promise.all([
+      onceEach('mw_b joined the game', [a]), ctx.connect(bob).then(session => bobSession = session),
+    ]);
+    console.log('Both tabs survived two more moves; Bob left once and could reconnect after interrupting a move');
+
+    const { bot } = rejoined;
+    const client = bot._client;
+    const signal = AbortSignal.timeout(10_000);
+    const destinationConfig = once(client, 'start_configuration', { signal }).then(() => {
+      // Withhold the known-packs reply so the destination holds the connection in configuration.
+      client.removeAllListeners('select_known_packs');
+      return once(client, 'select_known_packs', { signal });
+    });
+    bot.chat('/world tp main');
+    await destinationConfig;
+    await until(() => a.session.bot.players[bob] === undefined, 'Bob remained listed while in transit');
+    const kicked = Promise.withResolvers<unknown>();
+    bot.once('kicked', kicked.resolve);
+    signal.addEventListener('abort', () => kicked.reject(new Error('Duplicate login did not kick the moving session')));
+    bot.on('error', () => {});
+    const [reason] = await Promise.all([
+      kicked.promise, onceEach('mw_b left the game', [a]), onceEach('mw_b joined the game', [a]),
+      ctx.connect(bob).then(session => bobSession = session),
+    ]);
+    assert.match(JSON.stringify(reason), /multiplayer\.disconnect\.duplicate_login/);
+    console.log('Duplicate login kicked Bob while the destination held his connection in configuration');
+  } finally {
+    c?.close();
+    bobSession?.close();
+    a.session.close();
+  }
+}
