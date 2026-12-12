@@ -10,7 +10,7 @@ const gameTime = /^The time is \d+$/;
 const denied = /^Unknown or incomplete command/;
 const enabledPacks = /^There are \d+ data pack\(s\) enabled: .*\bvanilla\b/;
 
-async function waitForLog(latest: URL, pattern: RegExp): Promise<void> {
+async function waitForLog(latest: string, pattern: RegExp): Promise<void> {
   const deadline = performance.now() + 20_000;
   while (!pattern.test(await readFile(latest, 'utf8'))) {
     assert.ok(performance.now() < deadline, `Server log did not contain ${pattern}`);
@@ -18,7 +18,7 @@ async function waitForLog(latest: URL, pattern: RegExp): Promise<void> {
   }
 }
 
-async function ban(operator: BotSession, target: BotSession, name: string, latest: URL, disconnect: RegExp): Promise<void> {
+async function ban(operator: BotSession, target: BotSession, name: string, latest: string, disconnect: RegExp): Promise<void> {
   // A Windows TCP reset can hide the kick packet; require both the disconnect and its server-side reason.
   const { bot } = target;
   bot.on('error', () => {});
@@ -39,7 +39,7 @@ async function ban(operator: BotSession, target: BotSession, name: string, lates
 }
 
 export default async function admin(ctx: ScenarioContext): Promise<void> {
-  const latest = new URL(`../../../versions/${ctx.mc}/run/logs/latest.log`, import.meta.url);
+  const latest = ctx.logFile;
   let operator = await ctx.connect('mw_admin');
   let other: BotSession | undefined;
   try {

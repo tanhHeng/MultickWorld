@@ -19,6 +19,8 @@ export interface ServerHandle {
 export interface ScenarioContext {
   readonly mc: string;
   readonly port: number;
+  /** Absolute path of the server's `logs/latest.log` for this run. */
+  readonly logFile: string;
   /** Connects a bot; `username` must be listed in the scenario module's `users`. */
   connect(username: string): Promise<BotSession>;
 }

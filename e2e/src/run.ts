@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { connect } from './bot.ts';
@@ -24,6 +25,7 @@ async function run(): Promise<void> {
     const context: ScenarioContext = {
       mc: values.mc,
       port,
+      logFile: resolve(import.meta.dirname, '../../versions', values.mc, 'run/logs/latest.log'),
       connect: (username) => connect({ port, username, version: values.mc! }),
     };
     await imported.default(context);
