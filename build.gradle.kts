@@ -18,11 +18,20 @@ base {
     archivesName = prop("archives_base_name")
 }
 
+repositories {
+    exclusiveContent {
+        forRepository { maven("https://api.modrinth.com/maven") }
+        filter { includeGroup("maven.modrinth") }
+    }
+}
+
 dependencies {
     minecraft("com.mojang:minecraft:$mcVersion")
     mappings(loom.officialMojangMappings())
     modImplementation("net.fabricmc:fabric-loader:${prop("loader_version")}")
     modImplementation("net.fabricmc.fabric-api:fabric-api:${prop("fabric_version")}")
+    if (hasProperty("carpet_modrinth")) modCompileOnly("maven.modrinth:carpet:${prop("carpet_modrinth")}")
+    if (hasProperty("carpet_tis_modrinth")) modCompileOnly("maven.modrinth:carpet-tis-addition:${prop("carpet_tis_modrinth")}")
 }
 
 loom {

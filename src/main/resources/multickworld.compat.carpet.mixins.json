@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.multickworld.compat.carpet",
+  "compatibilityLevel": "JAVA_${java_version}",
+  "plugin": "com.multickworld.compat.carpet.CarpetCompatMixinPlugin",
+  "mixins": [
+    "AppStoreManagerMixin",
+    "CarpetEventCallbackListMixin",
+    "CarpetScriptServerMixin",
+    "CarpetServerMixin",
+    "CarpetTISAdditionServerMixin",
+    "ScriptCommandMixin",
+    "ServerGamePacketListenerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
