@@ -1,10 +1,27 @@
 package com.multickworld.world;
 
+import com.google.common.util.concurrent.Uninterruptibles;
+import com.multickworld.MultickWorld;
+import com.multickworld.net.Handoff;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalLong;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.dedicated.DedicatedServer;
+import net.minecraft.util.Util;
+import net.minecraft.world.level.storage.LevelResource;
+import org.apache.commons.io.FileUtils;
 
 /**
  * Registry and lifecycle of every world: {@link WorldName#MAIN} (the dedicated server) and the children
@@ -15,35 +32,91 @@ public final class WorldManager {
     /** D13: a child stops after this long without players. Tests override it with {@code -Dmultickworld.idleStopSeconds}. */
     public static final Duration IDLE_STOP = Duration.ofSeconds(Long.getLong("multickworld.idleStopSeconds", 300));
 
-    private WorldManager() {
+    private static volatile WorldManager instance;
+    private final MinecraftServer main;
+    private final Path root;
+    private final Map<WorldName, Run> runs = new HashMap<>();
+    private final Map<WorldName, CompletableFuture<Void>> deletions = new HashMap<>();
+    private final CompletableFuture<Void> shutdownRequested = new CompletableFuture<>();
+    private boolean shuttingDown;
+
+    private static final class Run {
+        final CompletableFuture<MinecraftServer> ready = new CompletableFuture<>();
+        final CompletableFuture<Void> stopped = new CompletableFuture<>();
+        ChildServer child;
+        long idleSince;
+    }
+
+    private WorldManager(MinecraftServer main) {
+        this.main = main;
+        root = main.getWorldPath(LevelResource.ROOT).resolve("worlds");
     }
 
     /** Registers the Fabric lifecycle hooks; called once from the mod initializer. */
     public static void install() {
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+            if (server instanceof DedicatedServer) instance = new WorldManager(server);
+        });
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            if (server instanceof ChildServer child) child.ready();
+        });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            if (server instanceof DedicatedServer) get().shutdown();
+        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            if (server instanceof DedicatedServer) instance = null;
+        });
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (server instanceof ChildServer child) get().tickChild(child);
+        });
     }
 
     /** The manager of the running main server; valid from main's {@code SERVER_STARTING} to its {@code SERVER_STOPPED}. */
     public static WorldManager get() {
-        throw new UnsupportedOperationException();
+        return instance;
     }
 
     public MinecraftServer main() {
-        throw new UnsupportedOperationException();
+        return main;
     }
 
     /** {@link WorldName#MAIN} for main, the child's name otherwise. */
     public WorldName nameOf(MinecraftServer server) {
-        throw new UnsupportedOperationException();
+        return server == main ? WorldName.MAIN : ((ChildServer) server).worldName();
     }
 
     /** Main first, then every child that finished starting and is not stopping. */
-    public List<MinecraftServer> running() {
-        throw new UnsupportedOperationException();
+    public synchronized List<MinecraftServer> running() {
+        List<MinecraftServer> servers = new ArrayList<>();
+        servers.add(main);
+        for (Run run : runs.values()) if (running(run)) servers.add(run.child);
+        return servers;
     }
 
     /** Main first, then every child on disk, sorted by name. */
-    public List<WorldStatus> list() {
-        throw new UnsupportedOperationException();
+    public synchronized List<WorldStatus> list() {
+        List<WorldStatus> statuses = new ArrayList<>();
+        statuses.add(new WorldStatus(WorldName.MAIN, true, main.getPlayerCount()));
+        try (var paths = Files.list(root)) {
+            for (Path path : paths.sorted().toList()) {
+                WorldName name;
+                try {
+                    name = new WorldName(path.getFileName().toString());
+                } catch (WorldException invalidName) {
+                    continue;
+                }
+                if (name.isMain() || !exists(name)) continue;
+                Run run = runs.get(name);
+                boolean running = running(run);
+                int players = running ? run.child.getPlayerCount() : 0;
+                statuses.add(new WorldStatus(name, running, players));
+            }
+        } catch (NoSuchFileException absent) {
+            return statuses;
+        } catch (IOException failure) {
+            throw new WorldException("Could not list worlds: " + failure.getMessage(), failure);
+        }
+        return statuses;
     }
 
     /**
@@ -51,23 +124,161 @@ public final class WorldManager {
      * child's idle timer. Fails with {@link WorldException} if the world does not exist or cannot start.
      * Completes on an arbitrary thread.
      */
-    public CompletableFuture<MinecraftServer> open(WorldName name) {
-        throw new UnsupportedOperationException();
+    public synchronized CompletableFuture<MinecraftServer> open(WorldName name) {
+        if (name.isMain()) return CompletableFuture.completedFuture(main);
+        if (deletions.containsKey(name)) return refused(name, "is being deleted");
+        if (shuttingDown) return refused(name, "cannot start while the server is stopping");
+        Run run = runs.get(name);
+        if (running(run)) {
+            run.idleSince = 0;
+            return CompletableFuture.completedFuture(run.child);
+        }
+        if (run != null && run.child == null) return run.ready;
+        if (run == null && !exists(name)) return refused(name, "does not exist");
+        return start(name, false, OptionalLong.empty(), run);
     }
 
     /**
      * Creates and starts a new child: generator settings copied from main, {@code seed} or a random one.
      * Fails with {@link WorldException} if {@code name} is main or already exists.
      */
-    public CompletableFuture<MinecraftServer> create(WorldName name, OptionalLong seed) {
-        throw new UnsupportedOperationException();
+    public synchronized CompletableFuture<MinecraftServer> create(WorldName name, OptionalLong seed) {
+        if (deletions.containsKey(name)) return refused(name, "is being deleted");
+        if (name.isMain() || runs.containsKey(name) || exists(name)) return refused(name, "already exists");
+        if (shuttingDown) return refused(name, "cannot start while the server is stopping");
+        return start(name, true, seed, null);
     }
 
     /**
      * Moves the child's players to main, stops and saves it, then deletes its directory.
      * Fails with {@link WorldException} if {@code name} is main or does not exist.
      */
-    public CompletableFuture<Void> delete(WorldName name) {
-        throw new UnsupportedOperationException();
+    public synchronized CompletableFuture<Void> delete(WorldName name) {
+        if (name.isMain()) return refused(name, "cannot be deleted");
+        CompletableFuture<Void> deleted = deletions.get(name);
+        if (deleted != null) return deleted;
+        Run run = runs.get(name);
+        if (run == null && !exists(name)) return refused(name, "does not exist");
+        if (shuttingDown) return refused(name, "cannot be deleted while the server is stopping");
+
+        var result = new CompletableFuture<Void>();
+        deletions.put(name, result);
+        var stopped = run == null ? CompletableFuture.<Void>completedFuture(null)
+                : run.ready.handle((server, failure) -> server).thenComposeAsync(server -> evictAndStop(run, server));
+        stopped.thenRunAsync(() -> {
+            if (!exists(name)) throw new WorldException("World " + name + " does not exist");
+            try {
+                FileUtils.deleteDirectory(root.resolve(name.value()).toFile());
+            } catch (IOException failure) {
+                throw new WorldException("World " + name + " failed to delete: " + failure.getMessage(), failure);
+            }
+            MultickWorld.LOGGER.info("World {} deleted", name);
+        }).whenComplete((unused, failure) -> {
+            synchronized (this) { deletions.remove(name); }
+            if (failure == null) result.complete(null);
+            else {
+                Throwable cause = unwrap(failure);
+                result.completeExceptionally(cause instanceof WorldException ? cause
+                        : new WorldException("World " + name + " failed to delete: " + cause.getMessage(), cause));
+            }
+        });
+        return result;
+    }
+
+    private boolean exists(WorldName name) {
+        return Files.exists(root.resolve(name.value()).resolve("level.dat"));
+    }
+
+    private static boolean running(Run run) {
+        return run != null && run.child != null && run.child.isRunning();
+    }
+
+    private static <T> CompletableFuture<T> refused(WorldName name, String reason) {
+        return CompletableFuture.failedFuture(new WorldException("World " + name + " " + reason));
+    }
+
+    private static Throwable unwrap(Throwable failure) {
+        while (failure instanceof CompletionException completion && completion.getCause() != null) {
+            failure = completion.getCause();
+        }
+        return failure;
+    }
+
+    private CompletableFuture<MinecraftServer> start(WorldName name, boolean create, OptionalLong seed, Run previous) {
+        Run run = new Run();
+        runs.put(name, run);
+        Runnable start = () -> Thread.startVirtualThread(() -> runChild(name, create, seed, run));
+        if (previous == null) start.run();
+        else previous.stopped.thenRun(start);
+        return run.ready;
+    }
+
+    private void runChild(WorldName name, boolean create, OptionalLong seed, Run run) {
+        long started = Util.getMillis();
+        Throwable failure;
+        try {
+            ChildServer child = ChildServer.start(main, root, name, create, seed, ready -> {
+                synchronized (this) {
+                    run.child = ready;
+                    MultickWorld.LOGGER.info("World {} started in {} ms", name, Util.getMillis() - started);
+                }
+                run.ready.complete(ready);
+            });
+            Uninterruptibles.joinUninterruptibly(child.getRunningThread());
+            failure = child.startupFailure();
+            if (run.child != null) MultickWorld.LOGGER.info("World {} stopped", name);
+        } catch (Throwable startupFailure) {
+            failure = startupFailure;
+        }
+        synchronized (this) { runs.remove(name, run); }
+        if (!run.ready.isDone()) {
+            Throwable cause = unwrap(failure);
+            run.ready.completeExceptionally(new WorldException("World " + name + " failed to start: " + cause.getMessage(), cause));
+        }
+        run.stopped.complete(null);
+    }
+
+    private void tickChild(ChildServer child) {
+        boolean empty = child.getPlayerCount() == 0 && child.getConnection().getConnections().isEmpty();
+        synchronized (this) {
+            Run run = runs.get(child.worldName());
+            if (run == null || run.child != child) return;
+            if (!empty) run.idleSince = 0;
+            else if (run.idleSince == 0) run.idleSince = Util.getNanos();
+            else if (!deletions.containsKey(child.worldName()) && Util.getNanos() - run.idleSince >= IDLE_STOP.toNanos()) {
+                child.halt(false);
+            }
+        }
+    }
+
+    private CompletableFuture<Void> evictAndStop(Run run, MinecraftServer child) {
+        if (child == null || !child.isRunning()) return run.stopped;
+        var moves = child.submit(() -> {
+            // Vanilla's submit can run inline on the caller if the child has already stopped.
+            if (!child.isSameThread()) return run.stopped;
+            if (shutdownRequested.isDone()) return CompletableFuture.<Void>completedFuture(null);
+            var players = List.copyOf(child.getPlayerList().getPlayers());
+            return CompletableFuture.allOf(players.stream().map(player -> Handoff.move(player, main)).toArray(CompletableFuture[]::new));
+        }).thenCompose(moved -> moved);
+        return CompletableFuture.anyOf(moves, run.stopped, shutdownRequested).thenCompose(unused -> {
+            child.halt(false);
+            return run.stopped;
+        });
+    }
+
+    private void shutdown() {
+        List<CompletableFuture<?>> pending = new ArrayList<>();
+        synchronized (this) {
+            shuttingDown = true;
+            for (var deletion : deletions.values()) pending.add(deletion.handle((done, failure) -> null));
+            for (Run run : runs.values()) {
+                pending.add(run.ready.handle((child, failure) -> {
+                    if (child != null) child.halt(false);
+                    return null;
+                }).thenCompose(unused -> run.stopped));
+            }
+        }
+        shutdownRequested.complete(null);
+        CompletableFuture.allOf(pending.toArray(CompletableFuture[]::new)).join();
     }
 }

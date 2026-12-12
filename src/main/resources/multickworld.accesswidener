@@ -1,3 +1,4 @@
 accessWidener v2 named
 accessible class net/minecraft/server/MinecraftServer$ReloadableResources
 accessible field net/minecraft/server/MinecraftServer resources Lnet/minecraft/server/MinecraftServer$ReloadableResources;
+accessible field net/minecraft/server/ReloadableServerResources postponedTags Ljava/util/List;

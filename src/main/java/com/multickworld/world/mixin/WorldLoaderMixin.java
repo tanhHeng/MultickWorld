@@ -1,0 +1,63 @@
+package com.multickworld.world.mixin;
+
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
+import com.mojang.datafixers.util.Pair;
+import com.multickworld.world.ChildServer;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.server.ReloadableServerResources;
+import net.minecraft.server.WorldLoader;
+import net.minecraft.server.packs.resources.CloseableResourceManager;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.tags.TagLoader;
+import net.minecraft.world.level.WorldDataConfiguration;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Redirect;
+
+@Mixin(WorldLoader.class)
+abstract class WorldLoaderMixin {
+    // A second tag preparation creates new unbound sets instead of reusing main's published sets.
+    @Redirect(method = "load", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/tags/TagLoader;loadTagsForExistingRegistries(Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/core/RegistryAccess;)Ljava/util/List;"))
+    private static List<Registry.PendingTags<?>> multickworld$reuseMainTags(ResourceManager resources, RegistryAccess registries,
+            @Local(argsOnly = true) WorldLoader.ResultFactory<?, ?> factory) {
+        return ChildServer.class.isNestmateOf(factory.getClass()) ? List.of() : TagLoader.loadTagsForExistingRegistries(resources, registries);
+    }
+
+    // The final load stage captures the result factory supplied by ChildServer.start.
+    @Redirect(method = "method_42097", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/ReloadableServerResources;updateStaticRegistryTags()V"))
+    private static void multickworld$applyMainTags(ReloadableServerResources resources,
+            @Local(argsOnly = true) WorldLoader.ResultFactory<?, ?> factory) {
+        if (!ChildServer.class.isNestmateOf(factory.getClass())) resources.updateStaticRegistryTags();
+    }
+
+    @ModifyExpressionValue(method = "load", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/WorldLoader$PackConfig;createResourceManager()Lcom/mojang/datafixers/util/Pair;"))
+    private static Pair<WorldDataConfiguration, CloseableResourceManager> multickworld$captureResources(
+            Pair<WorldDataConfiguration, CloseableResourceManager> pair, @Share("resources") LocalRef<CloseableResourceManager> resources) {
+        resources.set(pair.getSecond());
+        return pair;
+    }
+
+    // Vanilla closes on asynchronous reload failure but not when initial registry loading throws.
+    @Redirect(method = "load", at = @At(value = "INVOKE",
+            target = "Ljava/util/concurrent/CompletableFuture;failedFuture(Ljava/lang/Throwable;)Ljava/util/concurrent/CompletableFuture;"))
+    private static CompletableFuture<?> multickworld$closeFailedChildLoad(Throwable failure, WorldLoader.InitConfig init,
+            WorldLoader.WorldDataSupplier<?> supplier, WorldLoader.ResultFactory<?, ?> factory, Executor background, Executor foreground,
+            @Share("resources") LocalRef<CloseableResourceManager> resources) {
+        CloseableResourceManager opened = resources.get();
+        if (opened != null && ChildServer.class.isNestmateOf(factory.getClass())) {
+            try (opened) { throw failure; }
+            catch (Throwable original) { return CompletableFuture.failedFuture(original); }
+        }
+        return CompletableFuture.failedFuture(failure);
+    }
+}

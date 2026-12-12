@@ -1,0 +1,189 @@
+package com.multickworld.world;
+
+import java.io.IOException;
+import java.net.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.function.Consumer;
+import net.fabricmc.fabric.api.resource.v1.DataResourceStore;
+import net.fabricmc.fabric.impl.resource.FabricDataResourceStoreHolder;
+import net.minecraft.CrashReport;
+import net.minecraft.SystemReport;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.WorldLoader;
+import net.minecraft.server.WorldStem;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.progress.LoggingLevelLoadListener;
+import net.minecraft.server.packs.repository.PackRepository;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.server.players.IpBanList;
+import net.minecraft.server.players.NameAndId;
+import net.minecraft.server.players.PlayerList;
+import net.minecraft.server.players.ServerOpList;
+import net.minecraft.server.players.UserBanList;
+import net.minecraft.server.players.UserWhiteList;
+import net.minecraft.util.Util;
+import net.minecraft.util.debugchart.SampleLogger;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.levelgen.WorldDimensions;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.LevelStorageSource;
+import net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess;
+import net.minecraft.world.level.storage.PrimaryLevelData;
+import net.minecraft.world.level.storage.WorldData;
+
+public final class ChildServer extends MinecraftServer {
+    private final WorldName name;
+    private final MinecraftServer main;
+    private final boolean create;
+    private Consumer<ChildServer> ready;
+    private Throwable startupFailure;
+
+    private ChildServer(Thread thread, WorldName name, MinecraftServer main, LevelStorageAccess storage,
+            PackRepository packs, WorldStem stem, boolean create, Consumer<ChildServer> ready) {
+        super(thread, storage, packs, stem, Proxy.NO_PROXY, main.getFixerUpper(), main.services(),
+                LoggingLevelLoadListener.forDedicatedServer());
+        this.name = name;
+        this.main = main;
+        this.create = create;
+        this.ready = ready;
+        PlayerList admin = main.getPlayerList();
+        setPlayerList(new PlayerList(this, registries(), playerDataStorage, notificationManager()) {
+            @Override public ServerOpList getOps() { return admin.getOps(); }
+            @Override public UserBanList getBans() { return admin.getBans(); }
+            @Override public IpBanList getIpBans() { return admin.getIpBans(); }
+            @Override public UserWhiteList getWhiteList() { return admin.getWhiteList(); }
+            @Override public boolean isUsingWhitelist() { return admin.isUsingWhitelist(); }
+            @Override public boolean isWhiteListed(NameAndId player) { return admin.isWhiteListed(player); }
+            @Override public boolean isOp(NameAndId player) { return admin.isOp(player); }
+            @Override public boolean canBypassPlayerLimit(NameAndId player) { return admin.canBypassPlayerLimit(player); }
+            @Override public int getMaxPlayers() { return admin.getMaxPlayers(); }
+            @Override public int getViewDistance() { return admin.getViewDistance(); }
+            @Override public int getSimulationDistance() { return admin.getSimulationDistance(); }
+        });
+        setMotd(name.value());
+    }
+
+    public WorldName worldName() { return name; }
+    public MinecraftServer main() { return main; }
+
+    static ChildServer start(MinecraftServer main, Path root, WorldName name, boolean create, OptionalLong seed,
+            Consumer<ChildServer> ready) throws Exception {
+        Files.createDirectories(root);
+        LevelStorageAccess storage = LevelStorageSource.createDefault(root).validateAndCreateAccess(name.value());
+        try {
+            PackRepository packs = new PackRepository(sink -> main.getPackRepository().getSelectedPacks().forEach(sink));
+            var init = new WorldLoader.InitConfig(
+                    new WorldLoader.PackConfig(packs, main.getWorldData().getDataConfiguration(), false, false),
+                    Commands.CommandSelection.DEDICATED, main.getFunctionCompilationPermissions());
+            final WorldLoader.WorldDataSupplier<WorldData> supplier;
+            if (create) {
+                var codec = WorldDimensions.CODEC.codec();
+                var dimensions = codec.encodeStart(RegistryOps.create(NbtOps.INSTANCE, main.registryAccess()),
+                        new WorldDimensions(main.registryAccess().lookupOrThrow(Registries.LEVEL_STEM))).getOrThrow();
+                var options = main.getWorldData().worldGenOptions().withSeed(seed);
+                supplier = context -> {
+                    var baked = codec.parse(RegistryOps.create(NbtOps.INSTANCE, context.datapackWorldgen()), dimensions)
+                            .getOrThrow().bake(context.datapackDimensions().lookupOrThrow(Registries.LEVEL_STEM));
+                    var configuration = context.dataConfiguration();
+                    var settings = new LevelSettings(name.value(), main.getDefaultGameType(), main.isHardcore(),
+                            main.getWorldData().getDifficulty(), false, new GameRules(configuration.enabledFeatures()), configuration);
+                    var data = new PrimaryLevelData(settings, options, baked.specialWorldProperty(),
+                            baked.lifecycle().add(context.datapackWorldgen().allRegistriesLifecycle()));
+                    return new WorldLoader.DataLoadOutput<>(data, baked.dimensionsRegistryAccess());
+                };
+            } else {
+                var saved = storage.getDataTag();
+                supplier = context -> {
+                    var data = LevelStorageSource.getLevelDataAndDimensions(saved, context.dataConfiguration(),
+                            context.datapackDimensions().lookupOrThrow(Registries.LEVEL_STEM), context.datapackWorldgen());
+                    return new WorldLoader.DataLoadOutput<>(data.worldData(), data.dimensions().dimensionsRegistryAccess());
+                };
+            }
+            WorldStem stem = Util.<WorldStem>blockUntilDone(executor ->
+                    WorldLoader.load(init, supplier, WorldStem::new, Util.backgroundExecutor(), executor)).join();
+            try {
+                return spin(thread -> {
+                    thread.setName("World " + name);
+                    return new ChildServer(thread, name, main, storage, packs, stem, create, ready);
+                });
+            } catch (Throwable failure) {
+                try (stem) { throw failure; }
+            }
+        } catch (Throwable failure) {
+            try (storage) { throw failure; }
+        }
+    }
+
+    @Override
+    protected boolean initServer() throws IOException {
+        loadLevel();
+        // level.dat marks the world as existing (WorldManager) before the first autosave.
+        if (create) storageSource.saveDataTag(registryAccess(), worldData);
+        return true;
+    }
+
+    void ready() {
+        Consumer<ChildServer> publish = ready;
+        ready = null;
+        publish.accept(this);
+    }
+    Throwable startupFailure() { return startupFailure; }
+
+    @Override public void onServerCrash(CrashReport report) {
+        if (ready != null && startupFailure == null) startupFailure = report.getException();
+    }
+
+    @Override
+    public void stopServer() {
+        halt(false);
+        if (startupFailure != null) {
+            // Vanilla save assumes the overworld was fully initialized.
+            try (var storage = storageSource; var packs = resources) {
+                packetProcessor().close();
+                getConnection().stop();
+                for (ServerLevel level : getAllLevels()) {
+                    try {
+                        level.close();
+                    } catch (IOException failure) {
+                        startupFailure.addSuppressed(failure);
+                    }
+                }
+            } catch (Exception failure) {
+                startupFailure.addSuppressed(failure);
+            }
+        } else {
+            super.stopServer();
+        }
+    }
+
+    @Override
+    public <T> T getOrThrow(DataResourceStore.Key<T> key) {
+        return ((FabricDataResourceStoreHolder) resources.managers()).fabric$getDataResourceStore().getOrThrow(key);
+    }
+
+    @Override public Path getServerDirectory() { return getWorldPath(LevelResource.ROOT); }
+    @Override public boolean isDedicatedServer() { return false; }
+    @Override public boolean isPublished() { return false; }
+    @Override public boolean shouldRconBroadcast() { return false; }
+    @Override public boolean shouldInformAdmins() { return false; }
+    @Override public boolean useNativeTransport() { return false; }
+    @Override public int getRateLimitPacketsPerSecond() { return 0; }
+    @Override public int getMaxPlayers() { return main.getMaxPlayers(); }
+    @Override public boolean enforceSecureProfile() { return main.enforceSecureProfile(); }
+    @Override public Optional<ServerResourcePackInfo> getServerResourcePack() { return main.getServerResourcePack(); }
+    @Override public boolean isSingleplayerOwner(NameAndId player) { return false; }
+    @Override public LevelBasedPermissionSet operatorUserPermissions() { return main.operatorUserPermissions(); }
+    @Override public PermissionSet getFunctionCompilationPermissions() { return main.getFunctionCompilationPermissions(); }
+    @Override public boolean isTickTimeLoggingEnabled() { return false; }
+    @Override protected SampleLogger getTickTimeLogger() { throw new UnsupportedOperationException("Child has no tick sample subscribers"); }
+    @Override public SystemReport fillServerSystemReport(SystemReport report) { return report; }
+}
