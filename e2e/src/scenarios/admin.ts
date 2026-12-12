@@ -1,3 +1,4 @@
+import { playerLoaded } from '../bot.ts';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
@@ -55,7 +56,7 @@ export default async function admin(ctx: ScenarioContext): Promise<void> {
       .then(() => once(client, 'position', { signal: AbortSignal.timeout(30_000) }));
     operator.bot.chat('/world tp alpha');
     await arrived;
-    client.write('player_loaded', {});
+    playerLoaded(operator.bot);
     await operator.command('world tp alpha', /^You are already in world alpha$/);
 
     await operator.command('deop mw_other', /^Made mw_other no longer a server operator$/);

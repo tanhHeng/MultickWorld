@@ -1,3 +1,4 @@
+import { playerLoaded } from '../bot.ts';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -35,7 +36,7 @@ function watchArrivals(session: BotSession) {
       assert.deepEqual(interruptions, []);
       assert.equal(client.socket, socket);
       assert.equal(logins, before + 1, `expected one new play login for ${name}`);
-      client.write('player_loaded', {});
+      playerLoaded(bot);
       console.log(`Arrived in ${name} on the same socket`);
     },
   };

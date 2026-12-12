@@ -1,3 +1,4 @@
+import { playerLoaded } from '../bot.ts';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
@@ -17,10 +18,11 @@ async function waitFor(predicate: () => Promise<boolean>, message: string) {
   }
 }
 
-function arrival({ bot: { _client: client } }: BotSession) {
+function arrival({ bot }: BotSession) {
+  const client = bot._client;
   const signal = AbortSignal.timeout(15_000);
   return Promise.all([once(client, 'login', { signal }), once(client, 'position', { signal })])
-    .then(() => client.write('player_loaded', {}));
+    .then(() => playerLoaded(bot));
 }
 
 function unexpectedErrors(log: string): string[] {

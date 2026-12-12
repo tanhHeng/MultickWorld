@@ -1,3 +1,4 @@
+import { playerLoaded } from '../bot.ts';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -43,7 +44,7 @@ async function move(session: BotSession, world: string) {
   session.bot.chat(`/world tp ${world}`);
   await arrived;
   assert.equal(client.socket, socket);
-  client.write('player_loaded', {});
+  playerLoaded(session.bot);
 }
 
 export default async function social(ctx: ScenarioContext): Promise<void> {
