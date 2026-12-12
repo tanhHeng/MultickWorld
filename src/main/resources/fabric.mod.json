@@ -3,15 +3,15 @@
   "id": "${mod_id}",
   "version": "${version}",
   "name": "MultickWorld",
-  "description": "",
+  "description": "Independent worlds, each with its own server thread and tick loop, on one server.",
   "authors": [],
   "license": "All-Rights-Reserved",
-  "environment": "*",
+  "environment": "server",
   "entrypoints": {
-    "main": ["com.multickworld.MultickWorld"],
-    "client": ["com.multickworld.client.MultickWorldClient"]
+    "main": ["com.multickworld.MultickWorld"]
   },
-  "mixins": ["${mod_id}.mixins.json"],
+  "mixins": ["${mod_id}.world.mixins.json", "${mod_id}.net.mixins.json", "${mod_id}.jvm.mixins.json"],
+  "accessWidener": "${mod_id}.accesswidener",
   "depends": {
     "fabricloader": ">=${loader_version}",
     "minecraft": "${minecraft_range}",

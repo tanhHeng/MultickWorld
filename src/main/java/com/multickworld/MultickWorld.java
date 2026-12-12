@@ -1,19 +1,19 @@
 package com.multickworld;
 
+import com.multickworld.command.WorldCommand;
+import com.multickworld.net.LoginRouter;
+import com.multickworld.world.WorldManager;
 import net.fabricmc.api.ModInitializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class MultickWorld implements ModInitializer {
-    public static final String MOD_ID = "multickworld";
-    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+public final class MultickWorld implements ModInitializer {
+    public static final Logger LOGGER = LoggerFactory.getLogger("multickworld");
 
     @Override
     public void onInitialize() {
-        //? if >=1.21 {
-        LOGGER.info("MultickWorld initialized (1.21+)");
-        //?} else {
-        /*LOGGER.info("MultickWorld initialized (pre-1.21)");
-        *///?}
+        WorldManager.install();
+        LoginRouter.install();
+        WorldCommand.register();
     }
 }

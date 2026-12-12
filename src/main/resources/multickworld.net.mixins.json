@@ -1,0 +1,10 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.multickworld.net.mixin",
+  "compatibilityLevel": "JAVA_${java_version}",
+  "mixins": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -7,6 +7,10 @@ fun prop(name: String) = property(name) as String
 val mcVersion = stonecutter.current.version
 val javaVersion = prop("java_version").toInt()
 
+// Versions not ported yet (plan Phase 4) build nothing; move the bound down as each port lands.
+val ported = stonecutter.eval(mcVersion, ">=1.21.11")
+if (!ported) tasks.configureEach { enabled = false }
+
 version = "${prop("mod_version")}+$mcVersion"
 group = prop("maven_group")
 
@@ -22,6 +26,7 @@ dependencies {
 }
 
 loom {
+    if (ported) accessWidenerPath = rootProject.file("src/main/resources/${prop("mod_id")}.accesswidener")
     runConfigs.configureEach {
         ideConfigGenerated(true)
     }
@@ -45,6 +50,11 @@ tasks.processResources {
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.release = javaVersion
+}
+
+// `-Pmultickworld.<key>=<value>` reaches the game run as a JVM system property (e.g. D13's idleStopSeconds in tests).
+tasks.withType<JavaExec>().configureEach {
+    providers.gradlePropertiesPrefixedBy("multickworld.").get().forEach(::systemProperty)
 }
 
 java {

@@ -1,0 +1,10 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.multickworld.jvm",
+  "compatibilityLevel": "JAVA_${java_version}",
+  "mixins": ["RedStoneWireBlockMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
