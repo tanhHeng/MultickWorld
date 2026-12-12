@@ -1,0 +1,96 @@
+package com.multickworld.net.mixin;
+
+import com.multickworld.net.Handoff;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.network.Connection;
+import net.minecraft.network.DisconnectionDetails;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.PacketUtils;
+import net.minecraft.network.protocol.game.ServerboundConfigurationAcknowledgedPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerCommonPacketListenerImpl;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.util.Util;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(ServerGamePacketListenerImpl.class)
+abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerImpl implements Handoff.PlayListener {
+    @Shadow public ServerPlayer player;
+    @Shadow public abstract void switchToConfig();
+    @Unique private volatile MinecraftServer multickworld$destination;
+    @Unique private CompletableFuture<Void> multickworld$moved;
+    @Unique private long multickworld$deadline;
+
+    private ServerGamePacketListenerMixin(MinecraftServer server, Connection connection, CommonListenerCookie cookie) {
+        super(server, connection, cookie);
+    }
+
+    @Override
+    public CompletableFuture<Void> multickworld$moveTo(MinecraftServer destination) {
+        multickworld$destination = destination;
+        multickworld$moved = new CompletableFuture<>();
+        multickworld$deadline = Util.getMillis() + 15_000;
+        switchToConfig();
+        return multickworld$moved;
+    }
+
+    @Inject(method = "handleConfigurationAcknowledged", at = @At("HEAD"), cancellable = true)
+    private void multickworld$handoff(ServerboundConfigurationAcknowledgedPacket packet, CallbackInfo ci) {
+        MinecraftServer destination = multickworld$destination;
+        if (destination == null) return;
+        PacketUtils.ensureRunningOnSameThread(packet, (ServerGamePacketListenerImpl) (Object) this, server.packetProcessor());
+        ci.cancel();
+        if (Util.getMillis() >= multickworld$deadline) {
+            multickworld$timeout();
+            return;
+        }
+        var cookie = createCookie(player.clientInformation());
+        server.getConnection().getConnections().remove(connection);
+        try {
+            Handoff.claimAfterMove(destination, connection, cookie);
+        } finally {
+            multickworld$moved.complete(null);
+        }
+    }
+
+    @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
+    private void multickworld$stopPlayTicks(CallbackInfo ci) {
+        if (multickworld$destination == null) return;
+        ci.cancel();
+        if (Util.getMillis() >= multickworld$deadline) {
+            // Close after Connection.tick, so the list removes the socket before dispatching onDisconnect.
+            server.schedule(server.wrapRunnable(this::multickworld$timeout));
+        }
+    }
+
+    @Unique
+    private void multickworld$timeout() {
+        connection.disconnect(Component.translatable("disconnect.timeout"));
+    }
+
+    @Inject(method = "removePlayerFromWorld", at = @At("HEAD"), cancellable = true)
+    private void multickworld$removeOnlyOnce(CallbackInfo ci) {
+        if (multickworld$destination != null && player.isRemoved()) ci.cancel();
+    }
+
+    @Inject(method = "onDisconnect", at = @At("RETURN"))
+    private void multickworld$finishDisconnectedMove(DisconnectionDetails details, CallbackInfo ci) {
+        if (multickworld$moved != null) multickworld$moved.complete(null);
+    }
+
+    @ModifyArg(method = "tryHandleChat", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/MinecraftServer;execute(Ljava/lang/Runnable;)V"))
+    private Runnable multickworld$discardOldChatAndCommands(Runnable task) {
+        return () -> {
+            if (multickworld$destination == null) task.run();
+        };
+    }
+}
