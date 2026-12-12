@@ -3,7 +3,13 @@
   "minVersion": "0.8",
   "package": "com.multickworld.jvm",
   "compatibilityLevel": "JAVA_${java_version}",
-  "mixins": ["RedStoneWireBlockMixin"],
+  "mixins": [
+    "RedStoneWireBlockMixin",
+    "CommandsMixin",
+    "CommandSourceStackMixin",
+    "MinecraftServerMixin",
+    "StoredUserListMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }
