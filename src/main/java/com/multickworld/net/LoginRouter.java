@@ -96,11 +96,14 @@ public final class LoginRouter {
         }
     }
 
-    static void moveWhenReady(MinecraftServer main, ServerPlayer player, CommonListenerCookie cookie) {
-        var world = lastWorlds.get(player.getUUID());
+    static void moveWhenReady(MinecraftServer main, ServerPlayer initial, CommonListenerCookie cookie) {
+        var listener = initial.connection;
+        var id = initial.getUUID();
+        var world = lastWorlds.get(id);
         cookie.opening().whenComplete((destination, failure) -> main.execute(() -> {
-            if (!main.isSameThread() || !main.isRunning() || main.getPlayerList().getPlayer(player.getUUID()) != player
-                    || !Presence.active(player.connection.connection) || !player.connection.isAcceptingMessages()) return;
+            if (!main.isSameThread() || !main.isRunning() || !Presence.active(listener.connection)) return;
+            var player = main.getPlayerList().getPlayer(id);
+            if (player == null || player.connection != listener || !listener.isAcceptingMessages()) return;
             if (failure == null) Handoff.move(player, destination);
             else {
                 placed(main, player);

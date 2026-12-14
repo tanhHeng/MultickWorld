@@ -194,19 +194,26 @@ public final class Handoff {
             }
             var list = server.getPlayerList();
             var profile = cookie.profile();
-            if (list.getPlayer(profile.getId()) != null || (connection.getPacketListener() instanceof ServerGamePacketListenerImpl
-                    || server != WorldManager.get().main()) && list.canPlayerLogin(connection.getRemoteAddress(), profile) != null) {
+            var previous = connection.getPacketListener();
+            var refusal = list.canPlayerLogin(connection.getRemoteAddress(), profile);
+            if (refusal != null && server == WorldManager.get().main() && !(previous instanceof ServerGamePacketListenerImpl)) {
+                // Login success has already switched the client to PLAY.
+                connection.send(new ClientboundDisconnectPacket(refusal));
+                connection.disconnect(refusal);
+                forgetUnclaimed(connection);
+                return;
+            }
+            if (refusal != null || list.getPlayer(profile.getId()) != null) {
                 rejected.run();
                 return;
             }
-            var previous = connection.getPacketListener();
+            if (!Presence.beginPlacement(connection)) {
+                forgetUnclaimed(connection);
+                return;
+            }
             ServerPlayer player;
             try {
                 player = new ServerPlayer(server, server.overworld(), profile);
-                if (!Presence.beginPlacement(connection)) {
-                    forgetUnclaimed(connection);
-                    return;
-                }
                 list.placeNewPlayer(connection, player);
                 if (previous instanceof ServerGamePacketListenerImpl old) {
                     player.latency = old.player.latency;
