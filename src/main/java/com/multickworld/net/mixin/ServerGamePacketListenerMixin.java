@@ -106,6 +106,10 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
 
     @Override
     public CompletableFuture<Void> multickworld$moveTo(MinecraftServer destination) {
+        //? if <1.20.2 {
+        /*if (multickworld$moved != null) return multickworld$moved;
+        if (!connection.isConnected()) return CompletableFuture.completedFuture(null);
+        *///?}
         multickworld$destination = destination;
         multickworld$moved = new CompletableFuture<>();
         multickworld$deadline = Util.getMillis() + 15_000;

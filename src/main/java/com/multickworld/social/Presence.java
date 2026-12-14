@@ -113,6 +113,10 @@ public final class Presence {
         boolean first;
         synchronized (Presence.class) {
             Session session = SESSIONS.get(connection);
+            //? if <1.20.2 {
+            /*// Carpet fake players have no login reservation. A closed socket cannot start a new session.
+            if (session == null && !connection.isConnected()) return;
+            *///?}
             first = session == null;
             if (first) {
                 session = new Session(player.getUUID());

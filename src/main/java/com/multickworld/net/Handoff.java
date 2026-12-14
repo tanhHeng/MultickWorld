@@ -54,7 +54,9 @@ public final class Handoff {
      * @return completes on the source thread once the connection has left the source server or disconnected
      */
     public static CompletableFuture<Void> move(ServerPlayer player, MinecraftServer destination) {
+        //? if >=1.20.2 {
         if (!player.connection.isAcceptingMessages()) return CompletableFuture.completedFuture(null);
+        //?}
         return ((PlayListener) player.connection).multickworld$moveTo(destination);
     }
 
