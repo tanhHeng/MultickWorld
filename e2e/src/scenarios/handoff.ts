@@ -87,7 +87,9 @@ export default async function handoff(ctx: ScenarioContext): Promise<void> {
     await move('alpha');
     assert.equal(await time(hand), alphaBefore);
     assert.equal(arrivals.frozen, true);
-    await hand.command('tick unfreeze', /^The game is running normally$/);
+    // Clients before 1.20.5 word this translation differently.
+    const running = hand.bot.registry.version['>=']('1.20.5') ? /^The game is running normally$/ : /^The game runs normally$/;
+    await hand.command('tick unfreeze', running);
     console.log(`Alpha stayed frozen at ${alphaBefore}, including after re-entry; main advanced ${mainAfter - mainBefore} ticks`);
 
     await move('main');
