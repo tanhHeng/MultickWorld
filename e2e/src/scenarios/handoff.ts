@@ -1,4 +1,5 @@
-import { playerLoaded } from '../bot.ts';
+import { playArrival, playerLoaded } from '../bot.ts';
+import type { Bot } from 'mineflayer';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -12,7 +13,50 @@ const timePattern = /^The time is (\d+)$/;
 const seed = async (session: BotSession) => (await session.command('seed', seedPattern)).match(seedPattern)![1]!;
 const time = async (session: BotSession) => Number((await session.command('time query gametime', timePattern)).match(timePattern)![1]!);
 
-function watchArrivals(session: BotSession) {
+interface CarpetClient {
+  readonly registered: Promise<void>;
+  readonly initialSeed: unknown;
+  readonly updates: number;
+  readonly frozen: number | undefined;
+}
+
+function carpetClient(bot: Bot): CarpetClient {
+  const client = bot._client;
+  const channel = 'carpet:hello';
+  const registered = Promise.withResolvers<void>();
+  let sentHello = false;
+  let frozen: number | undefined;
+  let updates = 0;
+  let initialSeed: unknown;
+  client.once('login', packet => { initialSeed = packet.hashedSeed; });
+  client.on('login', () => { frozen = undefined; });
+  // Carpet 1.4.112: HI/HELLO carry a version string, DATA carries named big-endian NBT.
+  client.registerChannel(channel, ['container', [
+    { name: 'id', type: 'varint' },
+    { name: 'body', type: ['switch', { compareTo: 'id', fields: { 1: 'nbt' }, default: 'restBuffer' }] },
+  ]]);
+  client.on(channel, ({ id, body }) => {
+    if (id === 69) {
+      sentHello = true;
+      client.writeChannel(channel, { id: 420, body });
+    } else if (id === 1) {
+      if (sentHello && body.value.Rules) registered.resolve();
+      const state = body.value.TickingState;
+      if (state) {
+        frozen = state.value.is_paused.value;
+        updates++;
+      }
+    }
+  });
+  return {
+    registered: registered.promise,
+    get initialSeed() { return initialSeed; },
+    get updates() { return updates; },
+    get frozen() { return frozen; },
+  };
+}
+
+function watchArrivals(session: BotSession, ctx: ScenarioContext) {
   const { bot } = session;
   const client = bot._client;
   const socket = client.socket;
@@ -22,17 +66,17 @@ function watchArrivals(session: BotSession) {
   bot.on('end', reason => { interruptions.push(`end: ${reason}`); });
   bot.on('kicked', reason => { interruptions.push(`kicked: ${reason}`); });
   client.on('login', () => { logins++; });
-  client.on('set_ticking_state', packet => { frozen = packet.is_frozen; });
+  if (!ctx.carpetTick) client.on('set_ticking_state', packet => { frozen = packet.is_frozen; });
 
   return {
     get frozen() { return frozen; },
     async arrive(name: string, send: () => void) {
       const before = logins;
       const signal = AbortSignal.timeout(30_000);
-      const login = once(client, 'login', { signal });
-      const position = once(client, 'position', { signal });
+      const arrived = ctx.playSwitch ? playArrival(bot, name, 30_000)
+        : Promise.all([once(client, 'login', { signal }), once(client, 'position', { signal })]);
       send();
-      await Promise.all([login, position]);
+      await arrived;
       assert.deepEqual(interruptions, []);
       assert.equal(client.socket, socket);
       assert.equal(logins, before + 1, `expected one new play login for ${name}`);
@@ -43,18 +87,44 @@ function watchArrivals(session: BotSession) {
 }
 
 export default async function handoff(ctx: ScenarioContext): Promise<void> {
-  let hand = await ctx.connect(users[0]!);
-  const watch = await ctx.connect(users[1]!);
-  let arrivals = watchArrivals(hand);
+  let mover: CarpetClient | undefined;
+  let watcher: CarpetClient | undefined;
+  let hand = await ctx.connect(users[0]!, bot => { if (ctx.carpetTick) mover = carpetClient(bot); });
+  const watch = await ctx.connect(users[1]!, bot => { if (ctx.carpetTick) watcher = carpetClient(bot); });
+  let arrivals = watchArrivals(hand, ctx);
   const move = (name: string) => arrivals.arrive(name, () => hand.bot.chat(`/world tp ${name}`));
   const disconnect = async () => {
     const ended = once(hand.bot, 'end', { signal: AbortSignal.timeout(10_000) });
     hand.close();
     await ended;
   };
-  const reconnect = async (expectedSeed: string) => {
-    hand = await ctx.connect(users[0]!);
-    arrivals = watchArrivals(hand);
+  const reconnect = async (expectedSeed: string, lazy = false) => {
+    if (lazy && ctx.playSwitch) {
+      const switched = Promise.withResolvers<void>();
+      let initialSeed: unknown;
+      let starting = false;
+      let announcedBeforeSwitch = false;
+      const connected = ctx.connect(users[0]!, bot => {
+        // The starting notice can precede Mineflayer's first spawn (update_health).
+        bot._client.once('login', login => {
+          initialSeed = login.hashedSeed;
+          const notice = (line: string) => { if (line === 'World alpha is starting...') starting = true; };
+          bot.on('messagestr', notice);
+          bot._client.once('login', () => {
+            announcedBeforeSwitch = starting;
+            bot.removeListener('messagestr', notice);
+          });
+          switched.resolve(playArrival(bot, 'alpha after lazy relog', 60_000, login.entityId));
+        });
+      });
+      await Promise.all([connected.then(session => hand = session), switched.promise]);
+      assert.notEqual(initialSeed, undefined);
+      assert.deepEqual(initialSeed, watcher?.initialSeed, 'Lazy relog did not land in main');
+      assert.ok(announcedBeforeSwitch, 'Missing World alpha is starting... before lazy switch');
+    } else {
+      hand = await ctx.connect(users[0]!);
+    }
+    arrivals = watchArrivals(hand, ctx);
     assert.equal(await seed(hand), expectedSeed);
   };
 
@@ -74,22 +144,60 @@ export default async function handoff(ctx: ScenarioContext): Promise<void> {
     await hand.command(countApples, /^Found 1 matching item\(s\) on player mw_hand$/);
     console.log('Alpha inventory retained its apple; main had none');
 
-    await hand.command('tick freeze', /^The game is frozen$/);
+    let mainUpdates = 0;
+    if (ctx.carpetTick) {
+      assert.ok(mover && watcher);
+      await Promise.race([
+        Promise.all([watcher.registered, mover.registered]),
+        sleep(10_000, undefined, { ref: false }).then(() => { throw new Error('Missing Carpet Rules after HELLO'); }),
+      ]);
+      mainUpdates = watcher.updates;
+      await hand.command('tick freeze on', /^Game is frozen$/);
+      await hand.command('tick freeze status', /^Freeze Status: Game is frozen$/);
+    } else {
+      await hand.command('tick freeze', /^The game is frozen$/);
+    }
     const [alphaBefore, mainBefore] = await Promise.all([time(hand), time(watch)]);
     await sleep(2_000);
     const [alphaAfter, mainAfter] = await Promise.all([time(hand), time(watch)]);
     assert.equal(alphaAfter, alphaBefore);
     assert.ok(mainAfter - mainBefore >= 20, `main advanced only ${mainAfter - mainBefore} ticks`);
-    assert.equal(arrivals.frozen, true);
+    if (ctx.carpetTick) {
+      assert.equal(mover?.frozen, 1, 'Missing Carpet freeze update in alpha');
+      await move('main');
+      assert.equal(await seed(hand), mainSeed);
+      assert.equal(mover?.frozen, 0, 'Expected running main on arrival');
+      await move('alpha');
+      assert.equal(await time(hand), alphaBefore);
+      assert.equal(mover?.frozen, 1, 'Expected frozen alpha on arrival');
+    } else {
+      assert.equal(arrivals.frozen, true);
+    }
     await move('main');
     assert.equal(await seed(hand), mainSeed);
-    assert.equal(arrivals.frozen, false);
+    if (ctx.carpetTick) {
+      assert.equal(mover?.frozen, 0, 'Expected running main on return');
+      await hand.command('tick freeze status', /^Freeze Status: Game runs normally$/);
+    } else {
+      assert.equal(arrivals.frozen, false);
+    }
     await move('alpha');
     assert.equal(await time(hand), alphaBefore);
-    assert.equal(arrivals.frozen, true);
-    // Clients before 1.20.5 word this translation differently.
-    const running = hand.bot.registry.version['>=']('1.20.5') ? /^The game is running normally$/ : /^The game runs normally$/;
-    await hand.command('tick unfreeze', running);
+    if (ctx.carpetTick) {
+      assert.equal(mover?.frozen, 1, 'Expected frozen alpha on re-entry');
+      await hand.command('tick freeze status', /^Freeze Status: Game is frozen$/);
+      await hand.command('tick freeze off', /^Game runs normally$/);
+      await watch.command('tick freeze status', /^Freeze Status: Game runs normally$/);
+      assert.equal(watcher?.updates, mainUpdates, 'Alpha freeze updates reached the main Carpet client');
+      await hand.command('tick rate 5', /^Current tps is: 5\.0$/);
+      await watch.command('tick rate', /^Current tps is: 20\.0$/);
+      await hand.command('tick rate 20', /^Current tps is: 20\.0$/);
+    } else {
+      assert.equal(arrivals.frozen, true);
+      // Clients before 1.20.5 word this translation differently.
+      const running = hand.bot.registry.version['>=']('1.20.5') ? /^The game is running normally$/ : /^The game runs normally$/;
+      await hand.command('tick unfreeze', running);
+    }
     console.log(`Alpha stayed frozen at ${alphaBefore}, including after re-entry; main advanced ${mainAfter - mainBefore} ticks`);
 
     await move('main');
@@ -128,7 +236,7 @@ export default async function handoff(ctx: ScenarioContext): Promise<void> {
       assert.ok(performance.now() < deadline, 'Alpha did not stop within 30 s');
       await sleep(250);
     }
-    await reconnect('12345');
+    await reconnect('12345', true);
     console.log('Relog lazily started and joined alpha');
 
     const deleted = watch.waitForChat(/^Deleted world alpha$/, 30_000);

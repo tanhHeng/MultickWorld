@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { createBot, type Bot } from 'mineflayer';
 import type { BotSession } from './types.ts';
 
@@ -6,8 +7,47 @@ export function playerLoaded(bot: Bot): void {
   if (bot.registry.version['>=']('1.21.4')) bot._client.write('player_loaded', {});
 }
 
-export function connect(options: { port: number; username: string; version: string }): Promise<BotSession> {
+export async function playArrival(bot: Bot, destination: string, timeoutMs: number, oldId = bot.entity.id): Promise<void> {
+  const client = bot._client;
+  const socket = client.socket;
+  const step = `${bot.username} switching to ${destination}`;
+  const arrived = Promise.withResolvers<void>();
+  let expected = 'login';
+  let newId: number | undefined;
+  // One socket read can contain the entire sequence. Ignore source position corrections before Login.
+  const packet = (data: { entityId: number }, meta: { name: string }) => {
+    if (meta.name === 'login') {
+      if (newId !== undefined) arrived.reject(new Error(`${step}: repeated login`));
+      newId = data.entityId;
+      expected = 'respawn';
+    } else if (meta.name === 'respawn' && expected === 'respawn') {
+      expected = 'position';
+    } else if (meta.name === 'position' && expected === 'position') {
+      arrived.resolve();
+    }
+  };
+  const disconnected = () => arrived.reject(new Error(`${step}: disconnected before ${expected}`));
+  const timeout = setTimeout(() => arrived.reject(new Error(`${step}: missing ${expected}`)), timeoutMs);
+  client.on('packet', packet);
+  bot.once('end', disconnected);
+  bot.once('kicked', disconnected);
+  try {
+    await arrived.promise;
+    assert.equal(client.socket, socket, step);
+    assert.equal(client.ended, false, step);
+    assert.notEqual(newId, oldId, `${step}: entity ID did not change`);
+    assert.equal(bot.entity.id, newId, step);
+  } finally {
+    clearTimeout(timeout);
+    client.removeListener('packet', packet);
+    bot.removeListener('end', disconnected);
+    bot.removeListener('kicked', disconnected);
+  }
+}
+
+export function connect(options: { port: number; username: string; version: string }, beforeSpawn?: (bot: Bot) => void): Promise<BotSession> {
   const bot = createBot({ host: 'localhost', port: options.port, username: options.username, version: options.version, auth: 'offline' });
+  beforeSpawn?.(bot);
   const ready = Promise.withResolvers<BotSession>();
   let spawned = false;
   bot.once('spawn', () => {

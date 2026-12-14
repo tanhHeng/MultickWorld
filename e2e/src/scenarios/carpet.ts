@@ -1,4 +1,4 @@
-import { playerLoaded } from '../bot.ts';
+import { playArrival, playerLoaded } from '../bot.ts';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
@@ -18,7 +18,8 @@ async function waitFor(predicate: () => Promise<boolean>, message: string) {
   }
 }
 
-function arrival({ bot }: BotSession) {
+function arrival(ctx: ScenarioContext, { bot }: BotSession, destination: string) {
+  if (ctx.playSwitch) return playArrival(bot, destination, 15_000);
   const client = bot._client;
   const signal = AbortSignal.timeout(15_000);
   return Promise.all([once(client, 'login', { signal }), once(client, 'position', { signal })])
@@ -62,7 +63,7 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
       assert.equal(result, 'Created world alpha');
     });
     await step('mover arrived in alpha', async () => {
-      const arrived = arrival(moving);
+      const arrived = arrival(ctx, moving, 'alpha');
       moving.bot.chat('/world tp alpha');
       await arrived;
       await moving.command('world tp alpha', /^You are already in world alpha$/);
@@ -96,7 +97,7 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
     });
 
     await step('deleting alpha returned the mover to main', async () => {
-      await Promise.all([arrival(moving), main.command('world delete alpha', /^Deleted world alpha$/, 30_000)]);
+      await Promise.all([arrival(ctx, moving, 'main'), main.command('world delete alpha', /^Deleted world alpha$/, 30_000)]);
       await main.command('world list', /^main \(running, 2 player\(s\)\)$/);
     });
     await step('main retained the modified pushLimit', () => main.command('carpet pushLimit', pushLimit));

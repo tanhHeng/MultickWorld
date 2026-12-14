@@ -1,4 +1,4 @@
-import { playerLoaded } from '../bot.ts';
+import { playArrival, playerLoaded } from '../bot.ts';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -36,7 +36,12 @@ async function onceEach(line: string, observers: readonly Observer[], timeout = 
   }));
 }
 
-async function move(session: BotSession, world: string) {
+async function move(ctx: ScenarioContext, session: BotSession, world: string) {
+  if (ctx.playSwitch) {
+    const arrived = playArrival(session.bot, world, 15_000);
+    session.bot.chat(`/world tp ${world}`);
+    return arrived;
+  }
   const { _client: client } = session.bot;
   const socket = client.socket;
   const signal = AbortSignal.timeout(15_000);
@@ -58,7 +63,7 @@ export default async function social(ctx: ScenarioContext): Promise<void> {
     const tabsMatch = () => a.session.bot.players[bob] !== undefined && b.session.bot.players[alice] !== undefined;
     await b.session.command('world create alpha', /^Created world alpha$/, 30_000);
     const starts = both.map(watch => watch.lines.length);
-    await Promise.all([onceEach('mw_b moved to world alpha', both, 15_000), move(b.session, 'alpha')]);
+    await Promise.all([onceEach('mw_b moved to world alpha', both, 15_000), move(ctx, b.session, 'alpha')]);
     for (const [i, watch] of both.entries()) {
       const lines = watch.lines.slice(starts[i]);
       assert.ok(!lines.includes('mw_b left the game') && !lines.includes('mw_b joined the game'),
@@ -93,7 +98,7 @@ export default async function social(ctx: ScenarioContext): Promise<void> {
     console.log('Both tabs tracked Carol’s join and leave; spectator mode crossed worlds');
 
     for (const destination of ['main', 'alpha']) {
-      await move(b.session, destination);
+      await move(ctx, b.session, destination);
       await until(tabsMatch, `The tabs did not include both players after arrival in ${destination}`);
     }
 
@@ -106,6 +111,11 @@ export default async function social(ctx: ScenarioContext): Promise<void> {
       onceEach('mw_b joined the game', [a]), ctx.connect(bob).then(session => bobSession = session),
     ]);
     console.log('Both tabs survived two more moves; Bob left once and could reconnect after interrupting a move');
+
+    if (ctx.playSwitch) {
+      console.log('Skipping in-flight duplicate login on <1.20.2: no configuration phase');
+      return;
+    }
 
     const { bot } = rejoined;
     const client = bot._client;

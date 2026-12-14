@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { connect } from './bot.ts';
-import { FABRIC_API, MOD_SETS } from './mods.ts';
+import { baseCarpet1201, FABRIC_API, MOD_SETS } from './mods.ts';
 import startProduction, { relaunchWithoutMod } from './prod.ts';
 import { prepareRunDir, startServer } from './server.ts';
 import type { ScenarioContext, ScenarioModule, ServerHandle } from './types.ts';
@@ -28,8 +28,12 @@ async function run(): Promise<void> {
   if (mods !== undefined && !prod) throw new Error('--mods requires --prod');
   if (prod && !Object.hasOwn(FABRIC_API, mc)) throw new Error(`No production pins for Minecraft ${mc}`);
   const sets = MOD_SETS[mc] ?? {};
-  const modSet = mods !== undefined && Object.hasOwn(sets, mods) ? sets[mods] : undefined;
+  let modSet = mods !== undefined && Object.hasOwn(sets, mods) ? sets[mods] : undefined;
   if (mods !== undefined && !modSet) throw new Error(`Unknown mod set ${mods} for Minecraft ${mc}`);
+  const carpetTick = mc.localeCompare('1.20.3', 'en', { numeric: true }) < 0;
+  if (prod && scenario === 'handoff' && carpetTick && !modSet?.modrinth.includes(baseCarpet1201)) {
+    modSet = { ...modSet, modrinth: [...(modSet?.modrinth ?? []), baseCarpet1201] };
+  }
   const version = values.client ?? mc;
   const port = Number(values.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`Invalid port: ${values.port}`);
@@ -42,10 +46,12 @@ async function run(): Promise<void> {
   try {
     const context: ScenarioContext = {
       mc,
+      playSwitch: mc.localeCompare('1.20.2', 'en', { numeric: true }) < 0,
+      carpetTick,
       port,
       logFile: resolve(runDir, 'logs/latest.log'),
       proxy: modSet?.velocity ?? false,
-      connect: (username) => connect({ port, username, version }),
+      connect: (username, beforeSpawn) => connect({ port, username, version }, beforeSpawn),
       relaunchWithoutMod: async (save) => {
         if (!prod || modSet?.velocity) throw new Error('relaunchWithoutMod requires --prod without Velocity');
         await stopServer(server, port, imported.users[0]!, version);
