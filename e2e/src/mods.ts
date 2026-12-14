@@ -1,6 +1,7 @@
 import type { ModSet } from './types.ts';
 
 export const FABRIC_API: Readonly<Record<string, string>> = {
+  '1.20.4': 'BPX6fK06', // 0.97.3+1.20.4
   '1.21.1': 'xAFIszFy', // 0.116.19+1.21.1
   '1.21.11': 'aBAd8A8F', // 0.141.7+1.21.11
 };
@@ -17,7 +18,20 @@ const proxy1211 = ['KqB3UA0q'];
 const carpet1211 = ['f2mvlGrg', 'XyWHkJhn', '8gEVsK18'];
 const perf1211 = ['N08Z8wog', 'TlEKu1KW'];
 
+// The newest ViaFabric declaring 1.20.4 is 0.4.17+102 (embeds ViaVersion 5.2.2-SNAPSHOT); ViaBackwards 5.2.2-SNAPSHOT+391.
+const via1204 = ['YVYkific', 'j6iOCThY'];
+const proxy1204 = ['Mxw3Cbsk'];
+const carpet1204 = ['yYzR60Xd', '5JtgG50N', 'APnGg1O6'];
+const perf1204 = ['nMhjKWVE', 'tPcwywUA'];
+
 export const MOD_SETS: Readonly<Record<string, Readonly<Record<string, ModSet>>>> = {
+  '1.20.4': {
+    via: { modrinth: via1204 },
+    proxy: { modrinth: proxy1204, velocity: true },
+    carpet: { modrinth: carpet1204 },
+    perf: { modrinth: perf1204 },
+    all: { modrinth: [...via1204, ...proxy1204, ...carpet1204, ...perf1204], velocity: true },
+  },
   '1.21.1': {
     via: { modrinth: via1211 },
     proxy: { modrinth: proxy1211, velocity: true },
