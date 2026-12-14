@@ -7,7 +7,16 @@ import com.multickworld.social.Presence;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+//? if >=1.20.2 {
 import net.minecraft.server.network.CommonListenerCookie;
+//?} else {
+/*import java.util.Optional;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundLoginPacket;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+*///?}
 import net.minecraft.server.players.PlayerList;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -24,11 +33,37 @@ abstract class PlayerListMixin {
         join.set(message);
     }
 
+    //? if <1.20.2 {
+    /*@Redirect(method = "placeNewPlayer", at = @At(value = "INVOKE", ordinal = 0,
+            target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;send(Lnet/minecraft/network/protocol/Packet;)V"))
+    private void multickworld$recreatePlayer(ServerGamePacketListenerImpl listener, Packet<?> packet) {
+        listener.send(packet);
+        if (!Presence.transferring(listener.connection)) return;
+        var login = (ClientboundLoginPacket) packet;
+        listener.send(new ClientboundRespawnPacket(login.dimensionType(), login.dimension(), login.seed(),
+                login.gameType(), login.previousGameType(), login.isDebug(), login.isFlat(), (byte) 0,
+                login.lastDeathLocation(), login.portalCooldown()));
+    }
+
+    @Redirect(method = "placeNewPlayer", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/MinecraftServer;getServerResourcePack()Ljava/util/Optional;"))
+    private Optional<MinecraftServer.ServerResourcePackInfo> multickworld$initialPack(MinecraftServer server,
+            Connection connection, ServerPlayer player) {
+        return Presence.transferring(connection) ? Optional.empty() : server.getServerResourcePack();
+    }
+    *///?}
+
     @Inject(method = "placeNewPlayer", at = @At("RETURN"))
+    //? if >=1.20.2 {
     private void multickworld$recordPlacement(Connection connection, ServerPlayer player, CommonListenerCookie cookie,
+    //?} else {
+    /*private void multickworld$recordPlacement(Connection connection, ServerPlayer player,
+    *///?}
             CallbackInfo ci, @Share("join") LocalRef<Component> join) {
         var server = ((PlayerList) (Object) this).getServer();
         Presence.placed(server, connection, player, join.get());
+        //? if >=1.20.2 {
         LoginRouter.placed(server, player);
+        //?}
     }
 }

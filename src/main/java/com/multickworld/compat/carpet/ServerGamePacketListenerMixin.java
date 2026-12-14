@@ -1,5 +1,6 @@
 package com.multickworld.compat.carpet;
 
+//? if >=1.20.2 {
 import carpet.CarpetServer;
 import com.multickworld.world.ChildServer;
 import net.minecraft.network.chat.Component;
@@ -22,3 +23,4 @@ abstract class ServerGamePacketListenerMixin {
         }
     }
 }
+//?}

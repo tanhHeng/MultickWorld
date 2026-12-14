@@ -13,4 +13,8 @@ public interface CommandSourceStackMixin {
     /*@Accessor("permissionLevel")
     int multickworld$permissionLevel();
     *///?}
+    //? if <1.20.2 {
+    /*@Accessor("silent")
+    boolean multickworld$silent();
+    *///?}
 }

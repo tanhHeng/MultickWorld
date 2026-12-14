@@ -8,7 +8,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.server.level.ServerPlayer;
+//? if >=1.20.2 {
 import net.minecraft.server.network.CommonListenerCookie;
+//?} else {
+/*import com.mojang.authlib.GameProfile;
+import com.multickworld.social.Presence;
+import com.multickworld.net.Handoff.CommonListenerCookie;
+*///?}
 import net.minecraft.world.level.storage.LevelResource;
 
 /** Lands a joining player in their last world (D7) and records every placement. */
@@ -30,6 +36,7 @@ public final class LoginRouter {
         lastWorlds.record(player.getUUID(), WorldManager.get().nameOf(server));
     }
 
+    //? if >=1.20.2 {
     /** Mixin linkage for routing a login after the client acknowledges the protocol switch. */
     public static void route(MinecraftServer main, Connection connection, CommonListenerCookie cookie) {
         main.executeIfPossible(() -> {
@@ -63,4 +70,43 @@ public final class LoginRouter {
             });
         });
     }
+    //?} else {
+    /*public static void route(MinecraftServer main, Connection connection, GameProfile profile) {
+        if (!main.getConnection().getConnections().remove(connection)) return;
+        if (!Presence.active(connection)) {
+            Presence.disconnected(connection, main);
+            return;
+        }
+        var world = lastWorlds.get(profile.getId());
+        var cookie = new CommonListenerCookie(profile, null);
+        if (world.isMain()) {
+            Handoff.claimMain(main, connection, cookie, null);
+            return;
+        }
+        var opening = WorldManager.get().open(world);
+        var unavailable = Component.literal("World " + world + " is unavailable, joined main");
+        if (!opening.isDone()) {
+            Handoff.claimMain(main, connection, new CommonListenerCookie(profile, opening),
+                    Component.literal("World " + world + " is starting..."));
+        } else if (opening.isCompletedExceptionally()) {
+            Handoff.claimMain(main, connection, cookie, unavailable);
+        } else {
+            Handoff.claim(opening.join(), connection, cookie, null,
+                    () -> Handoff.claimMain(main, connection, cookie, unavailable));
+        }
+    }
+
+    static void moveWhenReady(MinecraftServer main, ServerPlayer player, CommonListenerCookie cookie) {
+        var world = lastWorlds.get(player.getUUID());
+        cookie.opening().whenComplete((destination, failure) -> main.execute(() -> {
+            if (!main.isSameThread() || !main.isRunning() || main.getPlayerList().getPlayer(player.getUUID()) != player
+                    || !Presence.active(player.connection.connection) || !player.connection.isAcceptingMessages()) return;
+            if (failure == null) Handoff.move(player, destination);
+            else {
+                placed(main, player);
+                player.sendSystemMessage(Component.literal("World " + world + " is unavailable, joined main"));
+            }
+        }));
+    }
+    *///?}
 }

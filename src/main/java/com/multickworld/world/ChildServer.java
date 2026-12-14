@@ -173,6 +173,7 @@ public final class ChildServer extends MinecraftServer {
                     return new WorldLoader.DataLoadOutput<>(data, baked.dimensionsRegistryAccess());
                 };
             } else {
+                //? if >=1.20.2 {
                 var saved = storage.getDataTag();
                 supplier = context -> {
                     var data = LevelStorageSource.getLevelDataAndDimensions(saved, context.dataConfiguration(),
@@ -182,6 +183,14 @@ public final class ChildServer extends MinecraftServer {
                             /*context.datapackDimensions().registryOrThrow(Registries.LEVEL_STEM), context.datapackWorldgen());
                             *///?}
                     return new WorldLoader.DataLoadOutput<>(data.worldData(), data.dimensions().dimensionsRegistryAccess());
+                //?} else {
+                /*supplier = context -> {
+                    var data = storage.getDataTag(RegistryOps.create(NbtOps.INSTANCE, context.datapackWorldgen()),
+                            context.dataConfiguration(), context.datapackDimensions().registryOrThrow(Registries.LEVEL_STEM),
+                            context.datapackWorldgen().allRegistriesLifecycle());
+                    if (data == null) throw new IllegalStateException("Could not read level.dat");
+                    return new WorldLoader.DataLoadOutput<>(data.getFirst(), data.getSecond().dimensionsRegistryAccess());
+                *///?}
                 };
             }
             WorldStem stem = Util.<WorldStem>blockUntilDone(executor ->
@@ -199,8 +208,16 @@ public final class ChildServer extends MinecraftServer {
         }
     }
 
+    //? if <1.20.2 {
+    /*private static final ThreadLocal<ChildServer> CURRENT = new ThreadLocal<>();
+
+    public static ChildServer current() { return CURRENT.get(); }
+    *///?}
     @Override
     protected boolean initServer() throws IOException {
+        //? if <1.20.2 {
+        /*CURRENT.set(this);
+        *///?}
         loadLevel();
         // level.dat marks the world as existing (WorldManager) before the first autosave.
         if (create) storageSource.saveDataTag(registryAccess(), worldData);

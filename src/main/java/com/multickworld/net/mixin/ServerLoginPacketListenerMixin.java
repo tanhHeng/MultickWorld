@@ -8,9 +8,18 @@ import java.util.Objects;
 import java.util.UUID;
 //?}
 import net.minecraft.network.Connection;
+//? if >=1.20.2 {
 import net.minecraft.network.protocol.login.ServerboundLoginAcknowledgedPacket;
+//?}
 import net.minecraft.server.MinecraftServer;
+//? if >=1.20.2 {
 import net.minecraft.server.network.CommonListenerCookie;
+//?} else {
+/*import net.minecraft.network.PacketSendListener;
+import net.minecraft.network.protocol.login.ClientboundGameProfilePacket;
+import net.minecraft.network.protocol.login.ClientboundLoginCompressionPacket;
+import org.spongepowered.asm.mixin.Unique;
+*///?}
 import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 import net.minecraft.server.players.PlayerList;
 import org.spongepowered.asm.mixin.Final;
@@ -29,6 +38,7 @@ abstract class ServerLoginPacketListenerMixin {
     //? if >=1.20.5 {
     @Shadow @Final private boolean transferred;
     //?}
+    //? if >=1.20.2 {
     @Shadow private GameProfile authenticatedProfile;
     @Shadow private volatile ServerLoginPacketListenerImpl.State state;
 
@@ -77,4 +87,33 @@ abstract class ServerLoginPacketListenerMixin {
         /*result.setReturnValue(Presence.isOnline(profile.getId()));
         *///?}
     }
+    //?} else {
+    /*@Shadow private GameProfile gameProfile;
+    @Unique private boolean multickworld$waiting;
+
+    @Inject(method = "handleAcceptedLogin", at = @At(value = "INVOKE", ordinal = 0,
+            target = "Lnet/minecraft/server/MinecraftServer;getCompressionThreshold()I"), cancellable = true)
+    private void multickworld$admitted(CallbackInfo ci) {
+        ci.cancel();
+        multickworld$waiting = true;
+        Presence.disconnectDuplicates(gameProfile.getId());
+    }
+
+    @Inject(method = "tick", at = @At("RETURN"))
+    private void multickworld$accept(CallbackInfo ci) {
+        if (!multickworld$waiting || Presence.isOnline(gameProfile.getId()) || !connection.isConnected()) return;
+        multickworld$waiting = false;
+        connection.setReadOnly();
+        int threshold = server.getCompressionThreshold();
+        if (threshold >= 0 && !connection.isMemoryConnection()) {
+            connection.send(new ClientboundLoginCompressionPacket(threshold),
+                    PacketSendListener.thenRun(() -> connection.setupCompression(threshold, true)));
+        }
+        connection.send(new ClientboundGameProfilePacket(gameProfile));
+        Presence.reserve(connection, gameProfile.getId());
+        // The connection list is still being iterated by ServerConnectionListener.tick.
+        server.tell(new net.minecraft.server.TickTask(server.getTickCount(),
+                () -> LoginRouter.route(server, connection, gameProfile)));
+    }
+    *///?}
 }

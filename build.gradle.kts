@@ -8,7 +8,8 @@ val mcVersion = stonecutter.current.version
 val javaVersion = prop("java_version").toInt()
 
 // Versions not ported yet (plan Phase 4) build nothing; move the bound down as each port lands.
-val ported = stonecutter.eval(mcVersion, ">=1.20.4")
+val ported = stonecutter.eval(mcVersion, ">=1.20.1")
+val legacyPlay = mcVersion == "1.20.1"
 if (!ported) tasks.configureEach { enabled = false }
 
 version = "${prop("mod_version")}+$mcVersion"
@@ -31,17 +32,24 @@ dependencies {
     modImplementation("net.fabricmc:fabric-loader:${prop("loader_version")}")
     modImplementation("net.fabricmc.fabric-api:fabric-api:${prop("fabric_version")}")
     if (hasProperty("carpet_modrinth")) modCompileOnly("maven.modrinth:carpet:${prop("carpet_modrinth")}")
+    if (legacyPlay) modLocalRuntime("maven.modrinth:carpet:${prop("carpet_modrinth")}")
     if (hasProperty("carpet_tis_modrinth")) modCompileOnly("maven.modrinth:carpet-tis-addition:${prop("carpet_tis_modrinth")}")
 }
 
 loom {
-    if (ported) accessWidenerPath = rootProject.file("src/main/resources/${prop("mod_id")}.accesswidener")
+    val resources = if (legacyPlay) "legacy" else "resources"
+    if (ported) accessWidenerPath = rootProject.file("src/main/$resources/${prop("mod_id")}.accesswidener")
     runConfigs.configureEach {
         ideConfigGenerated(true)
     }
 }
 
 tasks.processResources {
+    if (legacyPlay) {
+        val legacy = rootProject.file("src/main/legacy")
+        exclude { it.name.endsWith(".accesswidener") && it.file.parentFile != legacy }
+        from(legacy)
+    }
     val props = mapOf(
         "version" to project.version,
         "mod_id" to prop("mod_id"),

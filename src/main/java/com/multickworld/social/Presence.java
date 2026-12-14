@@ -11,11 +11,14 @@ import net.minecraft.network.Connection;
 /*import net.minecraft.network.PacketSendListener;
 *///?}
 import net.minecraft.network.chat.Component;
+//? if >=1.20.2 {
 import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+//?} else {
+/*import net.minecraft.network.protocol.game.ClientboundDisconnectPacket;
+*///?}
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.server.players.PlayerList;
 
 /** Tracks a connection from its first placement through reconfiguration and final disconnect. */
@@ -29,6 +32,11 @@ public final class Presence {
         final UUID id;
         Component leave;
         Placement placement;
+        //? if <1.20.2 {
+        /*boolean evicted;
+        boolean placing;
+        boolean pendingEviction;
+        *///?}
 
         Session(UUID id) {
             this.id = id;
@@ -57,6 +65,47 @@ public final class Presence {
         return placements;
     }
 
+    //? if <1.20.2 {
+    /*public static synchronized void reserve(Connection connection, UUID id) {
+        SESSIONS.put(connection, new Session(id));
+    }
+
+    public static synchronized boolean active(Connection connection) {
+        Session session = SESSIONS.get(connection);
+        return session != null && !session.evicted && connection.isConnected();
+    }
+
+    public static synchronized boolean beginPlacement(Connection connection) {
+        if (!active(connection)) return false;
+        SESSIONS.get(connection).placing = true;
+        return true;
+    }
+
+    public static void endPlacement(Connection connection) {
+        synchronized (Presence.class) {
+            var session = SESSIONS.get(connection);
+            if (session == null) return;
+            session.placing = false;
+            if (!session.pendingEviction) return;
+            session.evicted = true;
+        }
+        var reason = Component.translatable("multiplayer.disconnect.duplicate_login");
+        connection.setReadOnly();
+        connection.send(new ClientboundDisconnectPacket(reason), PacketSendListener.thenRun(() -> connection.disconnect(reason)));
+    }
+
+    public static synchronized boolean transferring(Connection connection) {
+        Session session = SESSIONS.get(connection);
+        return session != null && session.leave != null;
+    }
+
+    public static synchronized void resume(Connection connection, ServerPlayer player) {
+        if (active(connection) && connection.getPacketListener() == player.connection) {
+            connection.channel.config().setAutoRead(true);
+        }
+    }
+    *///?}
+
     /** Mixin linkage for announcing a connection's placement after vanilla updates the roster. */
     public static void placed(MinecraftServer world, Connection connection, ServerPlayer player, Component joined) {
         var placement = new Placement(world, GlobalTab.packet(player), new HashMap<>());
@@ -69,6 +118,9 @@ public final class Presence {
                 session = new Session(player.getUUID());
                 SESSIONS.put(connection, session);
             }
+            //? if <1.20.2 {
+            /*first = session.leave == null;
+            *///?}
             session.leave = Component.translatable("multiplayer.player.left", name).withStyle(ChatFormatting.YELLOW);
             session.placement = placement;
         }
@@ -99,6 +151,9 @@ public final class Presence {
             session = SESSIONS.remove(connection);
         }
         if (session == null) return;
+        //? if <1.20.2 {
+        /*if (session.leave == null) return;
+        *///?}
         GlobalChat.announce(world, session.leave);
         GlobalTab.changed();
     }
@@ -123,13 +178,24 @@ public final class Presence {
         synchronized (Presence.class) {
             for (var entry : SESSIONS.entrySet()) {
                 if (!entry.getValue().id.equals(id)) continue;
+                //? if <1.20.2 {
+                /*if (entry.getValue().placing) {
+                    entry.getValue().pendingEviction = true;
+                    continue;
+                }
+                entry.getValue().evicted = true;
+                *///?}
                 if (duplicates == null) duplicates = new ArrayList<>();
                 duplicates.add(entry.getKey());
             }
         }
         if (duplicates == null) return false;
+        //? if >=1.20.2 {
         // The common disconnect packet is valid in both play and configuration.
         Component reason = PlayerList.DUPLICATE_LOGIN_DISCONNECT_MESSAGE;
+        //?} else {
+        /*Component reason = Component.translatable("multiplayer.disconnect.duplicate_login");
+        *///?}
         var packet = new ClientboundDisconnectPacket(reason);
         for (Connection connection : duplicates) {
             connection.setReadOnly();

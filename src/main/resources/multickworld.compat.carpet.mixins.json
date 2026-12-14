@@ -10,8 +10,7 @@
     "CarpetScriptServerMixin",
     "CarpetServerMixin",
     "CarpetTISAdditionServerMixin",
-    "ScriptCommandMixin",
-    "ServerGamePacketListenerMixin"
+    "ScriptCommandMixin"
   ],
   "injectors": {
     "defaultRequire": 1

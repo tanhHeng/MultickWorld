@@ -13,11 +13,18 @@ import net.minecraft.network.chat.Component;
 //? if >=1.20.5 {
 import net.minecraft.network.protocol.configuration.ConfigurationProtocols;
 //?}
+//? if >=1.20.2 {
 import net.minecraft.network.protocol.configuration.ServerboundFinishConfigurationPacket;
+//?} else {
+/*import com.mojang.authlib.GameProfile;
+import net.minecraft.network.protocol.game.ClientboundDisconnectPacket;
+*///?}
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+//? if >=1.20.2 {
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
+//?}
 import net.minecraft.server.network.ServerConnectionListener;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 
@@ -25,6 +32,10 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 public final class Handoff {
     private static final Component SHUTDOWN = Component.translatable("multiplayer.disconnect.server_shutdown");
     private static final Map<MinecraftServer, Set<Claim>> QUEUED = new HashMap<>();
+
+    //? if <1.20.2 {
+    /*record CommonListenerCookie(GameProfile profile, CompletableFuture<MinecraftServer> opening) { }
+    *///?}
 
     /** Mixin linkage for starting a move on the play listener. */
     public interface PlayListener {
@@ -47,8 +58,13 @@ public final class Handoff {
         return ((PlayListener) player.connection).multickworld$moveTo(destination);
     }
 
-    /** Mixin linkage for handing off a connection after the play acknowledgement. */
+    /** Mixin linkage for handing off a connection after detaching from the source. */
+    //? if >=1.20.2 {
     public static void claimAfterMove(MinecraftServer destination, Connection connection, CommonListenerCookie cookie) {
+    //?} else {
+    /*public static void claimAfterMove(MinecraftServer destination, Connection connection, GameProfile profile) {
+        var cookie = new CommonListenerCookie(profile, null);
+    *///?}
         WorldManager worlds = WorldManager.get();
         claim(destination, connection, cookie, null, () -> {
             if (destination == worlds.main()) closeUnclaimed(connection);
@@ -71,9 +87,14 @@ public final class Handoff {
     }
 
     private static void forgetUnclaimed(Connection connection) {
+        //? if >=1.20.2 {
         if (connection.getPacketListener() instanceof ServerGamePacketListenerImpl play) {
             Presence.disconnected(connection, play.server);
         }
+        //?} else {
+        /*Presence.disconnected(connection, connection.getPacketListener() instanceof ServerGamePacketListenerImpl play
+                ? play.server : WorldManager.get().main());
+        *///?}
     }
 
     /** Mixin linkage for closing sockets and rejecting claims that will not be ticked again. */
@@ -88,6 +109,10 @@ public final class Handoff {
             while (iterator.hasNext()) {
                 Connection connection = iterator.next();
                 // Vanilla saves and disconnects players still in the play roster after stopping the listener.
+                //? if <1.20.2 {
+                /*if (connection.getPacketListener() instanceof ServerGamePacketListenerImpl play
+                        && !play.isAcceptingMessages() && connection.isConnected()) connection.disconnect(SHUTDOWN);
+                *///?}
                 if (connection.isConnected() && connection.getPacketListener() instanceof ServerGamePacketListenerImpl play
                         && !play.player.isRemoved()) continue;
                 iterator.remove();
@@ -136,6 +161,7 @@ public final class Handoff {
                 forgetUnclaimed(connection);
                 return;
             }
+            //? if >=1.20.2 {
             var configuration = message == null ? new ServerConfigurationPacketListenerImpl(server, connection, cookie)
                     : new ServerConfigurationPacketListenerImpl(server, connection, cookie) {
                         @Override public void handleConfigurationFinished(ServerboundFinishConfigurationPacket packet) {
@@ -158,6 +184,51 @@ public final class Handoff {
             configuration.startConfiguration();
             //? if <1.20.5 {
             /*connection.resumeInboundAfterProtocolChange();
+            *///?}
+            //?} else {
+            /*if (!Presence.active(connection)) {
+                forgetUnclaimed(connection);
+                return;
+            }
+            var list = server.getPlayerList();
+            var profile = cookie.profile();
+            if (list.getPlayer(profile.getId()) != null || (connection.getPacketListener() instanceof ServerGamePacketListenerImpl
+                    || server != WorldManager.get().main()) && list.canPlayerLogin(connection.getRemoteAddress(), profile) != null) {
+                rejected.run();
+                return;
+            }
+            var previous = connection.getPacketListener();
+            ServerPlayer player;
+            try {
+                player = new ServerPlayer(server, server.overworld(), profile);
+                if (!Presence.beginPlacement(connection)) {
+                    forgetUnclaimed(connection);
+                    return;
+                }
+                list.placeNewPlayer(connection, player);
+                if (previous instanceof ServerGamePacketListenerImpl old) {
+                    player.latency = old.player.latency;
+                    player.connection.keepAlivePending = old.keepAlivePending;
+                    player.connection.keepAliveChallenge = old.keepAliveChallenge;
+                    player.connection.keepAliveTime = old.keepAliveTime;
+                }
+                if (cookie.opening() == null) LoginRouter.placed(server, player);
+                if (message != null) player.sendSystemMessage(message);
+                server.getConnection().getConnections().add(connection);
+            } catch (Exception invalidData) {
+                com.mojang.logging.LogUtils.getLogger().error("Couldn't place player in world", invalidData);
+                var reason = Component.translatable("multiplayer.disconnect.invalid_player_data");
+                connection.send(new ClientboundDisconnectPacket(reason));
+                connection.disconnect(reason);
+                if (connection.getPacketListener() != previous && list.getPlayer(profile.getId()) != null) {
+                    connection.handleDisconnection();
+                } else Presence.disconnected(connection, server);
+                return;
+            } finally {
+                Presence.endPlacement(connection);
+            }
+            connection.channel.eventLoop().execute(() -> Presence.resume(connection, player));
+            if (cookie.opening() != null) LoginRouter.moveWhenReady(server, player, cookie);
             *///?}
         }
     }
