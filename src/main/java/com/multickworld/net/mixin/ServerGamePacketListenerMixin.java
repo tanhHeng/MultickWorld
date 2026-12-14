@@ -4,7 +4,9 @@ import com.multickworld.net.Handoff;
 import com.multickworld.social.Presence;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.network.Connection;
+//? if >=1.20.5 {
 import net.minecraft.network.DisconnectionDetails;
+//?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketUtils;
 import net.minecraft.network.protocol.game.ServerboundConfigurationAcknowledgedPacket;
@@ -54,6 +56,9 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
     private void multickworld$handoff(ServerboundConfigurationAcknowledgedPacket packet, CallbackInfo ci) {
         MinecraftServer destination = multickworld$destination;
         if (destination == null) return;
+        //? if <1.20.5 {
+        /*connection.suspendInboundAfterProtocolChange();
+        *///?}
         //? if >=1.21.2 {
         PacketUtils.ensureRunningOnSameThread(packet, (ServerGamePacketListenerImpl) (Object) this, server.packetProcessor());
         //?} else {
@@ -110,12 +115,21 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
     }
 
     @Inject(method = "onDisconnect", at = @At("RETURN"))
+    //? if >=1.20.5 {
     private void multickworld$finishDisconnectedMove(DisconnectionDetails details, CallbackInfo ci) {
+    //?} else {
+    /*private void multickworld$finishDisconnectedMove(Component reason, CallbackInfo ci) {
+    *///?}
         if (multickworld$moved != null) multickworld$moved.complete(null);
     }
 
+    //? if >=1.20.5 {
     @ModifyArg(method = "tryHandleChat", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/MinecraftServer;execute(Ljava/lang/Runnable;)V"))
+    //?} else {
+    /*@ModifyArg(method = {"handleChat", "handleChatCommand"}, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/MinecraftServer;submit(Ljava/lang/Runnable;)Ljava/util/concurrent/CompletableFuture;"))
+    *///?}
     private Runnable multickworld$discardOldChatAndCommands(Runnable task) {
         return () -> {
             if (multickworld$destination == null) task.run();

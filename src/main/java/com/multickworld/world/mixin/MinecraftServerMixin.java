@@ -4,10 +4,10 @@ import com.multickworld.world.ChildServer;
 //? if >=1.21.2 {
 import java.util.List;
 import net.minecraft.core.Registry;
-import net.minecraft.core.RegistryAccess;
 //?} else {
 /*import java.util.concurrent.Executor;
 *///?}
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.server.MinecraftServer;
 //? if >=1.21.2 {
 import net.minecraft.server.RegistryLayer;
@@ -57,12 +57,21 @@ abstract class MinecraftServerMixin {
     private void multickworld$clearExecutor(GameProfileCache cache) {
         if (!((Object) this instanceof ChildServer)) cache.clearExecutor();
     }
+    *///?}
 
-    @Redirect(method = "method_29440", at = @At(value = "INVOKE",
+    //? if >=1.20.5 <1.21.2 {
+    /*@Redirect(method = "method_29440", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/ReloadableServerResources;updateRegistryTags()V"))
     private void multickworld$applyTags(ReloadableServerResources resources) {
-        if ((Object) this instanceof ChildServer) ChildServer.bindOwnedTags(resources);
+        if ((Object) this instanceof ChildServer) ChildServer.bindOwnedTags(resources, resources.fullRegistries().get());
         else resources.updateRegistryTags();
+    }
+    *///?} else if <1.20.5 {
+    /*@Redirect(method = "method_29440", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/ReloadableServerResources;updateRegistryTags(Lnet/minecraft/core/RegistryAccess;)V"))
+    private void multickworld$applyTags(ReloadableServerResources resources, RegistryAccess registries) {
+        if ((Object) this instanceof ChildServer) ChildServer.bindOwnedTags(resources, registries);
+        else resources.updateRegistryTags(registries);
     }
     *///?}
 

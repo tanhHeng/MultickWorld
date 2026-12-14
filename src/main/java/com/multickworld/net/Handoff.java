@@ -10,7 +10,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.RejectedExecutionException;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+//? if >=1.20.5 {
 import net.minecraft.network.protocol.configuration.ConfigurationProtocols;
+//?}
 import net.minecraft.network.protocol.configuration.ServerboundFinishConfigurationPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -146,9 +148,17 @@ public final class Handoff {
                             if (player != null && connection.getPacketListener() == player.connection) player.sendSystemMessage(message);
                         }
                     };
+            //? if >=1.20.5 {
             connection.setupInboundProtocol(ConfigurationProtocols.SERVERBOUND, configuration);
+            //?} else {
+            /*connection.setListener(configuration);
+            *///?}
             server.getConnection().getConnections().add(connection);
-            if (connection.isConnected()) configuration.startConfiguration();
+            if (!connection.isConnected()) return;
+            configuration.startConfiguration();
+            //? if <1.20.5 {
+            /*connection.resumeInboundAfterProtocolChange();
+            *///?}
         }
     }
 }

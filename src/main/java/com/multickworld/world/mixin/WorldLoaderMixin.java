@@ -13,8 +13,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 //? if >=1.21.2 {
 import net.minecraft.core.Registry;
-import net.minecraft.core.RegistryAccess;
 //?}
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.server.ReloadableServerResources;
 import net.minecraft.server.WorldLoader;
 import net.minecraft.server.packs.resources.CloseableResourceManager;
@@ -43,16 +43,24 @@ abstract class WorldLoaderMixin {
     @Redirect(method = "method_42097", at = @At(value = "INVOKE",
             //? if >=1.21.2 {
             target = "Lnet/minecraft/server/ReloadableServerResources;updateStaticRegistryTags()V"))
-            //?} else {
+            //?} else if >=1.20.5 {
             /*target = "Lnet/minecraft/server/ReloadableServerResources;updateRegistryTags()V"))
+            *///?} else {
+            /*target = "Lnet/minecraft/server/ReloadableServerResources;updateRegistryTags(Lnet/minecraft/core/RegistryAccess;)V"))
             *///?}
     private static void multickworld$applyMainTags(ReloadableServerResources resources,
+            //? if <1.20.5 {
+            /*RegistryAccess registries,
+            *///?}
             @Local(argsOnly = true) WorldLoader.ResultFactory<?, ?> factory) {
         //? if >=1.21.2 {
         if (!ChildServer.class.isNestmateOf(factory.getClass())) resources.updateStaticRegistryTags();
-        //?} else {
-        /*if (ChildServer.class.isNestmateOf(factory.getClass())) ChildServer.bindOwnedTags(resources);
+        //?} else if >=1.20.5 {
+        /*if (ChildServer.class.isNestmateOf(factory.getClass())) ChildServer.bindOwnedTags(resources, resources.fullRegistries().get());
         else resources.updateRegistryTags();
+        *///?} else {
+        /*if (ChildServer.class.isNestmateOf(factory.getClass())) ChildServer.bindOwnedTags(resources, registries);
+        else resources.updateRegistryTags(registries);
         *///?}
     }
 

@@ -26,16 +26,30 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class ServerLoginPacketListenerMixin {
     @Shadow @Final private MinecraftServer server;
     @Shadow @Final private Connection connection;
+    //? if >=1.20.5 {
     @Shadow @Final private boolean transferred;
+    //?}
     @Shadow private GameProfile authenticatedProfile;
     @Shadow private volatile ServerLoginPacketListenerImpl.State state;
 
+    //? if >=1.20.5 {
     @Inject(method = "handleLoginAcknowledgement", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
             target = "Lnet/minecraft/network/Connection;setupOutboundProtocol(Lnet/minecraft/network/ProtocolInfo;)V"), cancellable = true)
+    //?} else {
+    /*@Inject(method = "handleLoginAcknowledgement", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/network/CommonListenerCookie;createInitial(Lcom/mojang/authlib/GameProfile;)Lnet/minecraft/server/network/CommonListenerCookie;"), cancellable = true)
+    *///?}
     private void multickworld$routeLogin(ServerboundLoginAcknowledgedPacket packet, CallbackInfo ci) {
         ci.cancel();
+        //? if <1.20.5 {
+        /*connection.suspendInboundAfterProtocolChange();
+        *///?}
         state = ServerLoginPacketListenerImpl.State.ACCEPTED;
+        //? if >=1.20.5 {
         LoginRouter.route(server, connection, CommonListenerCookie.createInitial(Objects.requireNonNull(authenticatedProfile), transferred));
+        //?} else {
+        /*LoginRouter.route(server, connection, CommonListenerCookie.createInitial(Objects.requireNonNull(authenticatedProfile)));
+        *///?}
     }
 
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)

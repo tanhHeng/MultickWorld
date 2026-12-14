@@ -13,6 +13,7 @@ import net.fabricmc.fabric.impl.resource.FabricDataResourceStoreHolder;
 //?} else {
 /*import com.mojang.authlib.GameProfile;
 import com.multickworld.world.mixin.ReloadableServerResourcesAccessor;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.ReloadableServerResources;
 *///?}
@@ -49,7 +50,9 @@ import net.minecraft.util.Util;
 //?} else {
 /*import net.minecraft.Util;
 *///?}
+//? if >=1.20.5 {
 import net.minecraft.util.debugchart.SampleLogger;
+//?}
 import net.minecraft.world.level.LevelSettings;
 //? if >=1.21.2 {
 import net.minecraft.world.level.gamerules.GameRules;
@@ -75,8 +78,10 @@ public final class ChildServer extends MinecraftServer {
         super(thread, storage, packs, stem, Proxy.NO_PROXY, main.getFixerUpper(), main.services,
                 //? if >=1.21.2 {
                 LoggingLevelLoadListener.forDedicatedServer());
-                //?} else {
+                //?} else if >=1.20.5 {
                 /*LoggerChunkProgressListener::createFromGameruleRadius);
+                *///?} else {
+                /*LoggerChunkProgressListener::new);
                 *///?}
         this.name = name;
         this.main = main;
@@ -132,20 +137,30 @@ public final class ChildServer extends MinecraftServer {
             final WorldLoader.WorldDataSupplier<WorldData> supplier;
             if (create) {
                 var codec = WorldDimensions.CODEC.codec();
-                var dimensions = codec.encodeStart(RegistryOps.create(NbtOps.INSTANCE, main.registryAccess()),
+                var encoded = codec.encodeStart(RegistryOps.create(NbtOps.INSTANCE, main.registryAccess()),
                         //? if >=1.21.2 {
-                        new WorldDimensions(main.registryAccess().lookupOrThrow(Registries.LEVEL_STEM))).getOrThrow();
+                        new WorldDimensions(main.registryAccess().lookupOrThrow(Registries.LEVEL_STEM)));
                         //?} else {
-                        /*new WorldDimensions(main.registryAccess().registryOrThrow(Registries.LEVEL_STEM))).getOrThrow();
+                        /*new WorldDimensions(main.registryAccess().registryOrThrow(Registries.LEVEL_STEM)));
                         *///?}
+                //? if >=1.20.5 {
+                var dimensions = encoded.getOrThrow();
+                //?} else {
+                /*var dimensions = Util.getOrThrow(encoded, IllegalStateException::new);
+                *///?}
                 var options = main.getWorldData().worldGenOptions().withSeed(seed);
                 supplier = context -> {
-                    var baked = codec.parse(RegistryOps.create(NbtOps.INSTANCE, context.datapackWorldgen()), dimensions)
-                            //? if >=1.21.2 {
-                            .getOrThrow().bake(context.datapackDimensions().lookupOrThrow(Registries.LEVEL_STEM));
-                            //?} else {
-                            /*.getOrThrow().bake(context.datapackDimensions().registryOrThrow(Registries.LEVEL_STEM));
-                            *///?}
+                    var parsed = codec.parse(RegistryOps.create(NbtOps.INSTANCE, context.datapackWorldgen()), dimensions);
+                    //? if >=1.20.5 {
+                    var decoded = parsed.getOrThrow();
+                    //?} else {
+                    /*var decoded = Util.getOrThrow(parsed, IllegalStateException::new);
+                    *///?}
+                    //? if >=1.21.2 {
+                    var baked = decoded.bake(context.datapackDimensions().lookupOrThrow(Registries.LEVEL_STEM));
+                    //?} else {
+                    /*var baked = decoded.bake(context.datapackDimensions().registryOrThrow(Registries.LEVEL_STEM));
+                    *///?}
                     var configuration = context.dataConfiguration();
                     var settings = new LevelSettings(name.value(), main.getDefaultGameType(), main.isHardcore(),
                             //? if >=1.21.2 {
@@ -235,8 +250,7 @@ public final class ChildServer extends MinecraftServer {
     }
     //?} else {
     /*/^* Children never bind static-registry tags or refresh global caches (D28). ^/
-    public static void bindOwnedTags(ReloadableServerResources resources) {
-        var registries = resources.fullRegistries().get();
+    public static void bindOwnedTags(ReloadableServerResources resources, RegistryAccess registries) {
         var tags = ((ReloadableServerResourcesAccessor) resources).multickworld$tagManager();
         for (var result : tags.getResult()) {
             if (!BuiltInRegistries.REGISTRY.containsKey(result.key().location())) {
@@ -246,7 +260,11 @@ public final class ChildServer extends MinecraftServer {
     }
     *///?}
 
+    //? if >=1.20.5 {
     @Override public Path getServerDirectory() { return getWorldPath(LevelResource.ROOT); }
+    //?} else {
+    /*@Override public java.io.File getServerDirectory() { return getWorldPath(LevelResource.ROOT).toFile(); }
+    *///?}
     @Override public boolean isDedicatedServer() { return false; }
     @Override public boolean isPublished() { return false; }
     @Override public boolean shouldRconBroadcast() { return false; }
@@ -270,7 +288,9 @@ public final class ChildServer extends MinecraftServer {
     @Override public int getOperatorUserPermissionLevel() { return main.getOperatorUserPermissionLevel(); }
     @Override public int getFunctionCompilationLevel() { return main.getFunctionCompilationLevel(); }
     *///?}
+    //? if >=1.20.5 {
     @Override public boolean isTickTimeLoggingEnabled() { return false; }
     @Override protected SampleLogger getTickTimeLogger() { throw new UnsupportedOperationException("Child has no tick sample subscribers"); }
+    //?}
     @Override public SystemReport fillServerSystemReport(SystemReport report) { return report; }
 }

@@ -211,9 +211,10 @@ public final class WorldManager {
     private CompletableFuture<MinecraftServer> start(WorldName name, boolean create, OptionalLong seed, Run previous) {
         Run run = new Run();
         runs.put(name, run);
-        Runnable start = () -> Thread.startVirtualThread(() -> runChild(name, create, seed, run));
-        if (previous == null) start.run();
-        else previous.stopped.thenRun(start);
+        Thread supervisor = new Thread(() -> runChild(name, create, seed, run), "World supervisor " + name);
+        supervisor.setDaemon(true);
+        if (previous == null) supervisor.start();
+        else previous.stopped.thenRun(supervisor::start);
         return run.ready;
     }
 
