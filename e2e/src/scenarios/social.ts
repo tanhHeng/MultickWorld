@@ -110,10 +110,14 @@ export default async function social(ctx: ScenarioContext): Promise<void> {
     const { bot } = rejoined;
     const client = bot._client;
     const signal = AbortSignal.timeout(10_000);
-    const destinationConfig = once(client, 'start_configuration', { signal }).then(() => {
-      // Withhold the known-packs reply so the destination holds the connection in configuration.
-      client.removeAllListeners('select_known_packs');
-      return once(client, 'select_known_packs', { signal });
+    const destinationConfig = new Promise<void>((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      // Runs right after minecraft-protocol's own start_configuration listener; withholding its finish_configuration
+      // reply keeps the destination's join task pending, so the connection stays in configuration.
+      client.once('start_configuration', () => {
+        client.removeAllListeners('finish_configuration');
+        client.once('finish_configuration', () => resolve());
+      });
     });
     bot.chat('/world tp main');
     await destinationConfig;
