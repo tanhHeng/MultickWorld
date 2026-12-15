@@ -213,6 +213,22 @@ public final class ChildServer extends MinecraftServer {
 
     public static ChildServer current() { return CURRENT.get(); }
     *///?}
+    private static final ThreadLocal<Boolean> HALTING = ThreadLocal.withInitial(() -> false);
+
+    /** True while a child's {@link #halt} runs on the calling thread, including hooks other mods inject into it. */
+    public static boolean halting() { return HALTING.get(); }
+
+    @Override
+    public void halt(boolean waitForShutdown) {
+        boolean outer = HALTING.get();
+        HALTING.set(true);
+        try {
+            super.halt(waitForShutdown);
+        } finally {
+            HALTING.set(outer);
+        }
+    }
+
     @Override
     protected boolean initServer() throws IOException {
         //? if <1.20.2 {
