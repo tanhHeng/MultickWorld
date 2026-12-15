@@ -162,7 +162,8 @@ public final class Presence {
         //? if <1.20.2 {
         /*if (session.leave == null) return;
         *///?}
-        GlobalChat.announce(world, session.leave);
+        if (connection instanceof FakeConnection) GlobalChat.announceFakeLeave(world, session.leave);
+        else GlobalChat.announce(world, session.leave);
         GlobalTab.changed();
     }
 

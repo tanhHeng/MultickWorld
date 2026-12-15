@@ -3,6 +3,7 @@ package com.multickworld.world;
 import com.google.common.util.concurrent.Uninterruptibles;
 import com.multickworld.MultickWorld;
 import com.multickworld.net.Handoff;
+import com.multickworld.social.Presence;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -17,6 +18,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.dedicated.DedicatedServer;
 //? if >=1.21.2 {
@@ -65,6 +67,7 @@ public final class WorldManager {
             if (server instanceof ChildServer child) child.ready();
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            removeFakePlayers(server);
             if (server instanceof DedicatedServer) get().shutdown();
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
@@ -256,12 +259,25 @@ public final class WorldManager {
         }
     }
 
+    private static void removeFakePlayers(MinecraftServer server) {
+        var players = server.getPlayerList().getPlayers();
+        for (int i = players.size() - 1; i >= 0; i--) {
+            var listener = players.get(i).connection;
+            if (listener.connection instanceof Presence.FakeConnection) {
+                // Carpet removes a duplicate synchronously rather than queuing a kill for the next tick.
+                listener.disconnect(Component.translatable("multiplayer.disconnect.duplicate_login"));
+            }
+        }
+    }
+
     private CompletableFuture<Void> evictAndStop(Run run, MinecraftServer child) {
         if (child == null || !child.isRunning()) return run.stopped;
         var moves = child.submit(() -> {
             // Vanilla's submit can run inline on the caller if the child has already stopped.
             if (!child.isSameThread()) return run.stopped;
             if (shutdownRequested.isDone()) return CompletableFuture.<Void>completedFuture(null);
+            // Announce fake departures while the real players are still here to receive them.
+            removeFakePlayers(child);
             var players = List.copyOf(child.getPlayerList().getPlayers());
             return CompletableFuture.allOf(players.stream().map(player -> Handoff.move(player, main)).toArray(CompletableFuture[]::new));
         }).thenCompose(moved -> moved);

@@ -27,6 +27,13 @@ public final class GlobalChat {
         send(message, null);
     }
 
+    static void announceFakeLeave(MinecraftServer origin, Component message) {
+        origin.sendSystemMessage(message);
+        // During deletion the same task moves the remaining players out of this world.
+        for (var player : origin.getPlayerList().getPlayers()) player.sendSystemMessage(message);
+        send(message, origin);
+    }
+
     private static void send(Component message, MinecraftServer excluded) {
         WorldManager worlds = WorldManager.get();
         if (worlds == null) return;
