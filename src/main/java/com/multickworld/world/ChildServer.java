@@ -208,11 +208,9 @@ public final class ChildServer extends MinecraftServer {
         }
     }
 
-    //? if <1.20.2 {
-    /*private static final ThreadLocal<ChildServer> CURRENT = new ThreadLocal<>();
+    private static final ThreadLocal<ChildServer> CURRENT = new ThreadLocal<>();
 
     public static ChildServer current() { return CURRENT.get(); }
-    *///?}
     private static final ThreadLocal<Boolean> HALTING = ThreadLocal.withInitial(() -> false);
 
     /** True while a child's {@link #halt} runs on the calling thread, including hooks other mods inject into it. */
@@ -231,9 +229,7 @@ public final class ChildServer extends MinecraftServer {
 
     @Override
     protected boolean initServer() throws IOException {
-        //? if <1.20.2 {
-        /*CURRENT.set(this);
-        *///?}
+        CURRENT.set(this);
         loadLevel();
         // level.dat marks the world as existing (WorldManager) before the first autosave.
         if (create) storageSource.saveDataTag(registryAccess(), worldData);
