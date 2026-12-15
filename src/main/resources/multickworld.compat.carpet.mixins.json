@@ -14,8 +14,12 @@
     "HUDControllerMixin",
     "LoggerMixin",
     "LoggerRegistryMixin",
+    "MicroTimingLoggerManagerMixin",
+    "MicroTimingUtilMixin",
+    "MobcapsLocalLoggerMixin",
     "PlayerListMixin",
-    "ScriptCommandMixin"
+    "ScriptCommandMixin",
+    "TickWarpInfoMixin"
   ],
   "injectors": {
     "defaultRequire": 1

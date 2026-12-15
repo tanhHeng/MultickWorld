@@ -19,7 +19,7 @@ public final class CarpetCompatMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         return FabricLoader.getInstance().isModLoaded("carpet")
-                && (!targetClassName.equals("carpettisaddition.CarpetTISAdditionServer")
+                && (!targetClassName.startsWith("carpettisaddition.")
                     || FabricLoader.getInstance().isModLoaded("carpet-tis-addition"));
     }
 }

@@ -3,6 +3,7 @@ package com.multickworld.compat.carpet;
 import carpet.logging.HUDController;
 import carpet.logging.Logger;
 import carpet.logging.LoggerRegistry;
+import carpettisaddition.CarpetTISAdditionSettings;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.multickworld.world.ChildServer;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,11 +23,13 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(value = HUDController.class, remap = false)
 abstract class HUDControllerMixin {
+    @Unique private static final boolean multickworld$tis = FabricLoader.getInstance().isModLoaded("carpet-tis-addition");
     @Unique private static Component[] multickworld$packets = new Component[0];
 
     @WrapMethod(method = "update_hud")
     private static void multickworld$refresh(MinecraftServer server, List<ServerPlayer> force, Operation<Void> original) {
-        if (force == null && server.getTickCount() % 20 != 0) return;
+        int interval = multickworld$tis ? CarpetTISAdditionSettings.HUDLoggerUpdateInterval : 20;
+        if (force == null && server.getTickCount() % interval != 0) return;
         // Carpet clears, populates and sends one shared player_huds map per refresh.
         synchronized (LoggerRegistry.class) {
             if (server instanceof ChildServer && force == null) {
