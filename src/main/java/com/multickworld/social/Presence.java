@@ -28,6 +28,10 @@ public final class Presence {
     private Presence() {
     }
 
+    /** Mixin marker for connections whose play listener owns disconnection. */
+    public interface FakeConnection {
+    }
+
     private static final class Session {
         final UUID id;
         Component leave;
@@ -200,8 +204,25 @@ public final class Presence {
         //?} else {
         /*Component reason = Component.translatable("multiplayer.disconnect.duplicate_login");
         *///?}
-        var packet = new ClientboundDisconnectPacket(reason);
+        ClientboundDisconnectPacket packet = null;
         for (Connection connection : duplicates) {
+            if (connection instanceof FakeConnection) {
+                MinecraftServer world;
+                synchronized (Presence.class) {
+                    var session = SESSIONS.get(connection);
+                    if (session == null || session.placement == null) continue;
+                    world = session.placement.world();
+                }
+                world.execute(() -> {
+                    if (!world.isSameThread()) return;
+                    var player = world.getPlayerList().getPlayer(id);
+                    if (player != null && player.connection.connection == connection) {
+                        player.connection.disconnect(reason);
+                    }
+                });
+                continue;
+            }
+            if (packet == null) packet = new ClientboundDisconnectPacket(reason);
             connection.setReadOnly();
             //? if >=1.21.2 {
             connection.send(packet, future -> connection.disconnect(reason));
