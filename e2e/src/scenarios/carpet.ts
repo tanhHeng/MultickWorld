@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { BotSession, ScenarioContext } from '../types.ts';
 
-export const users = ['mw_carpet', 'mw_mover'] as const;
+export const users = ['mw_carpet', 'mw_mover', 'cbot', 'mw_claim', 'mw_shadow', 'mw_stop'] as const;
 
 const pushLimit = /^current value: 123 \(modified value\)$/;
 const scriptResult = /^\s*= 2\s+\(/;
@@ -77,14 +77,107 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
     async function expectAlphaPlayers(expected: string, message: string) {
       await waitFor(async () => (await main.command('world list', alphaPlayers)).match(alphaPlayers)?.[1] === expected, message);
     }
-    await step('fake player spawned in alpha', async () => {
-      moving.bot.chat('/player cbot spawn');
-      await expectAlphaPlayers('2', 'Alpha did not reach two players after spawning cbot');
+    const watchers = [main, moving].map(({ bot }) => {
+      const lines: string[] = [];
+      bot.on('messagestr', line => { lines.push(line); });
+      return { bot, lines };
     });
-    await step('fake player left alpha', async () => {
+    function observe(name: string) {
+      const starts = watchers.map(w => w.lines.length);
+      return () => watchers.map(({ bot, lines }, i) => ({
+        observer: bot.username,
+        listed: bot.players[name] !== undefined,
+        messages: lines.slice(starts[i]).filter(line => line.startsWith(`${name} `)),
+      }));
+    }
+    async function roster(session: BotSession) {
+      return session.command('list', /^There are \d+ of a max of \d+ players online:/);
+    }
+    async function spawnFake(name: string) {
+      // Seed the offline UUID: an uncached name can resolve to a different Mojang account.
+      const account = await ctx.connect(name);
+      const left = main.waitForChat(new RegExp(`^${name} left the game$`));
+      const id = account.bot.player.uuid;
+      account.close();
+      await left;
+      const snapshot = observe(name);
+      moving.bot.chat(`/player ${name} spawn`);
+      await waitFor(async () => (await roster(moving)).includes(name), `${name} did not spawn in alpha`);
+      await waitFor(async () => watchers.every(w => w.bot.players[name] !== undefined), `${name} missing from a tab`);
+      await waitFor(async () => snapshot().every(w => w.messages.includes(`${name} joined the game`)),
+        `${name} did not join in both chats`);
+      console.log(`${name} fake UUID ${main.bot.players[name].uuid}, real UUID ${id}`);
+      assert.equal(main.bot.players[name].uuid, id, `Fake and real ${name} must have the same UUID`);
+    }
+    async function login(name: string, replacing: boolean) {
+      const snapshot = observe(name);
+      const start = performance.now();
+      let real: BotSession | undefined;
+      try {
+        real = await ctx.connect(name);
+        const elapsed = Math.round(performance.now() - start);
+        console.log(`${name} spawned in ${elapsed} ms`);
+        assert.ok((await roster(real)).includes(name), `${name} could not query its roster`);
+        await sleep(1_000);
+        const result = snapshot();
+        console.log(`${name} after login: ${JSON.stringify(result)}`);
+        assert.ok(elapsed < 5_000, `${name} took ${elapsed} ms to spawn`);
+        for (const { observer, listed, messages } of result) {
+          assert.ok(listed, `${name} missing from ${observer}'s tab`);
+          const expected = replacing ? [`${name} left the game`, `${name} joined the game`] : [`${name} joined the game`];
+          assert.deepEqual(messages, expected, `${observer} saw unexpected login messages for ${name}`);
+        }
+      } finally {
+        if (!real) {
+          console.log(`${name} not admitted after ${Math.round(performance.now() - start)} ms: ${JSON.stringify(snapshot())}`);
+          console.log(`${moving.bot.username} saw: ${await roster(moving)}`);
+          if (replacing) moving.bot.chat(`/player ${name} kill`);
+        }
+        real?.close();
+        if (real) await waitFor(async () => watchers.every(w => !w.bot.players[name]), `${name} remained listed after logout`);
+      }
+    }
+    await step('K1 fake player spawned in alpha', () => spawnFake('cbot'));
+    await step('K1 kill removed cbot from both tabs with one leave each', async () => {
+      const snapshot = observe('cbot');
       moving.bot.chat('/player cbot kill');
       await expectAlphaPlayers('1', 'Alpha did not return to one player after killing cbot');
+      await sleep(1_000);
+      const result = snapshot();
+      console.log(`cbot after kill: ${JSON.stringify(result)}`);
+      for (const { observer, listed, messages } of result) {
+        assert.ok(!listed, `cbot remained in ${observer}'s tab`);
+        assert.deepEqual(messages, ['cbot left the game'], `${observer} saw unexpected kill messages`);
+      }
     });
+    await step('K2 real cbot logged in promptly after kill', () => login('cbot', false));
+    await step('K3 spawned an offline account in alpha', () => spawnFake('mw_claim'));
+    await step('K3 real account replaced the fake', () => login('mw_claim', true));
+    await step('K4 real account shadowed itself in alpha', async () => {
+      const account = await ctx.connect('mw_shadow');
+      try {
+        const arrived = arrival(ctx, account, 'alpha');
+        account.bot.chat('/world tp alpha');
+        await arrived;
+        await account.command('world tp alpha', /^You are already in world alpha$/);
+        const snapshot = observe('mw_shadow');
+        const ended = once(account.bot, 'end', { signal: AbortSignal.timeout(10_000) });
+        account.bot.chat('/player mw_shadow shadow');
+        await ended;
+        await sleep(1_000);
+        const players = await roster(moving);
+        console.log(`mw_shadow after shadow: ${JSON.stringify(snapshot())}; ${players}`);
+        assert.equal(players.match(/\bmw_shadow\b/g)?.length, 1, 'Expected one shadow in alpha');
+        for (const { bot } of watchers) {
+          const shadows = Object.values(bot.players).filter(player => player.username === 'mw_shadow');
+          assert.equal(shadows.length, 1, `Expected one shadow in ${bot.username}'s tab`);
+          assert.equal(shadows[0].uuid, account.bot.player.uuid);
+        }
+      } finally {
+        account.close();
+      }
+    });
+    await step('K4 real account replaced its shadow', () => login('mw_shadow', true));
     await step('reload completed in main and alpha without errors', async () => {
       const before = await readFile(ctx.logFile, 'utf8');
       await moving.command('reload', /^Reloading!$/);
@@ -96,9 +189,26 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
       }, 'Reload did not complete in both worlds');
     });
 
-    await step('deleting alpha returned the mover to main', async () => {
+    await step('K5 fake player present before deletion', () => spawnFake('mw_stop'));
+    const afterDelete = observe('mw_stop');
+    let deleted = false;
+    await step('K5 deleting alpha returned the mover to main', async () => {
       await Promise.all([arrival(ctx, moving, 'main'), main.command('world delete alpha', /^Deleted world alpha$/, 30_000)]);
+      deleted = true;
+    });
+    await step('K5 deleting alpha removed its fake with one leave per observer', async () => {
+      await sleep(1_000);
+      const result = afterDelete();
+      console.log(`mw_stop after delete request (completed=${deleted}): ${JSON.stringify(result)}`);
+      for (const { observer, listed, messages } of result) {
+        assert.ok(!listed, `mw_stop remained in ${observer}'s tab after deletion`);
+        assert.deepEqual(messages, ['mw_stop left the game'], `${observer} saw unexpected deletion messages`);
+      }
       await main.command('world list', /^main \(running, 2 player\(s\)\)$/);
+    });
+    await step('K5 real account logged in after deletion', async () => {
+      assert.ok(deleted, 'Cannot test login before deletion completes');
+      await login('mw_stop', false);
     });
     await step('main retained the modified pushLimit', () => main.command('carpet pushLimit', pushLimit));
     await step('main still ran Scarpet after deleting alpha', () => main.command('script run 1+1', scriptResult));
