@@ -10,6 +10,7 @@
     "CarpetScriptServerMixin",
     "CarpetServerMixin",
     "CarpetTISAdditionServerMixin",
+    "PlayerListMixin",
     "ScriptCommandMixin"
   ],
   "injectors": {
