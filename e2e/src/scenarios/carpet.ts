@@ -80,7 +80,18 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
     const watchers = [main, moving].map(({ bot }) => {
       const lines: string[] = [];
       bot.on('messagestr', line => { lines.push(line); });
-      return { bot, lines };
+      // Mineflayer's name-keyed roster collapses two profiles with the same name.
+      const shadows = new Map<string, boolean>();
+      bot._client.on('player_info', ({ data }) => {
+        for (const { uuid, player, listed } of data) {
+          if (player?.name === 'mw_shadow' && !shadows.has(uuid)) shadows.set(uuid, false);
+          if (listed !== undefined && shadows.has(uuid)) shadows.set(uuid, Boolean(listed));
+        }
+      });
+      bot._client.on('player_remove', ({ players }) => {
+        for (const uuid of players) shadows.delete(uuid);
+      });
+      return { bot, lines, shadows };
     });
     function observe(name: string) {
       const starts = watchers.map(w => w.lines.length);
@@ -155,6 +166,7 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
     await step('K3 real account replaced the fake', () => login('mw_claim', true));
     await step('K4 real account shadowed itself in alpha', async () => {
       const account = await ctx.connect('mw_shadow');
+      const owner = account.bot.player.uuid;
       try {
         const arrived = arrival(ctx, account, 'alpha');
         account.bot.chat('/world tp alpha');
@@ -168,10 +180,8 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
         const players = await roster(moving);
         console.log(`mw_shadow after shadow: ${JSON.stringify(snapshot())}; ${players}`);
         assert.equal(players.match(/\bmw_shadow\b/g)?.length, 1, 'Expected one shadow in alpha');
-        for (const { bot } of watchers) {
-          const shadows = Object.values(bot.players).filter(player => player.username === 'mw_shadow');
-          assert.equal(shadows.length, 1, `Expected one shadow in ${bot.username}'s tab`);
-          assert.equal(shadows[0].uuid, account.bot.player.uuid);
+        for (const { bot, shadows } of watchers) {
+          assert.deepEqual([...shadows], [[owner, true]], `Expected one listed shadow in ${bot.username}'s tab`);
         }
       } finally {
         account.close();
