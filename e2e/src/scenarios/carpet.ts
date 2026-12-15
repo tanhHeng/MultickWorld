@@ -173,7 +173,10 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
         await arrived;
         await account.command('world tp alpha', /^You are already in world alpha$/);
         const snapshot = observe('mw_shadow');
-        const ended = once(account.bot, 'end', { signal: AbortSignal.timeout(10_000) });
+        // Shadowing disconnects this account; the server may reset the socket instead of closing it.
+        const ended = once(account.bot, 'end', { signal: AbortSignal.timeout(10_000) }).catch((error: NodeJS.ErrnoException) => {
+          if (error.code !== 'ECONNRESET') throw error;
+        });
         account.bot.chat('/player mw_shadow shadow');
         await ended;
         await sleep(1_000);
