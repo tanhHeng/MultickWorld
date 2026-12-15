@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { BotSession, ScenarioContext } from '../types.ts';
 
@@ -93,6 +94,8 @@ export default async function lifecycle(ctx: ScenarioContext): Promise<void> {
     console.log(await session.command('world delete alpha', /^Deleted world alpha$/));
     console.log(await session.command('world create gamma', /^Created world gamma$/, 30_000));
     assert.deepEqual(await worldList(session), ['main (running, 1 player(s))', 'gamma (running, 0 player(s))']);
+    // ViaFabric tears down the JVM-wide ViaVersion manager on halt; three child stops must leave it running.
+    assert.doesNotMatch(await readFile(ctx.logFile, 'utf8'), /ViaVersion has been disabled/);
   } finally {
     session.close();
   }
