@@ -67,7 +67,7 @@ public final class WorldManager {
             if (server instanceof ChildServer child) child.ready();
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-            removeFakePlayers(server);
+            if (server instanceof ChildServer) removeFakePlayers(server);
             if (server instanceof DedicatedServer) get().shutdown();
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
