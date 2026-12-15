@@ -11,7 +11,7 @@ public final class CarpetCompatMixinPlugin implements IMixinConfigPlugin {
         //? if >=1.20.2 {
         return List.of("ServerGamePacketListenerMixin");
         //?} else {
-        /*return List.of("TickSpeedMixin", "TickSyncedBorderMixin", "ServerTickRateManagerMixin",
+        /*return List.of("ServerGamePacketListenerMixin", "TickSpeedMixin", "TickSyncedBorderMixin", "ServerTickRateManagerMixin",
                 "ServerNetworkHandlerMixin", "TickDataMixin");
         *///?}
     }
