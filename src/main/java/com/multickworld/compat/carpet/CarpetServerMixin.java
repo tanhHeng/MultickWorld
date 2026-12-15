@@ -1,6 +1,8 @@
 package com.multickworld.compat.carpet;
 
 import carpet.CarpetServer;
+import carpet.logging.HUDController;
+import carpet.logging.LoggerRegistry;
 import carpet.script.external.Carpet;
 import com.multickworld.world.ChildServer;
 import net.minecraft.network.chat.Component;
@@ -21,27 +23,29 @@ abstract class CarpetServerMixin {
         ci.cancel();
     }
 
-    //? if >=1.20.2 {
-    @Inject(method = {"onServerLoadedWorlds", "tick", "onServerClosed", "onServerDoneClosing", "onReload"},
-    //?} else {
-    /*@Inject(method = "tick", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private static void multickworld$tickChild(MinecraftServer server, CallbackInfo ci) {
         if (!(server instanceof ChildServer)) return;
-        ((carpet.fakes.MinecraftServerInterface) server).getTickRateManager().tick();
+        //? if <1.20.2 {
+        /*((carpet.fakes.MinecraftServerInterface) server).getTickRateManager().tick();
         carpet.CarpetSettings.impendingFillSkipUpdates.set(false);
+        *///?}
+        if (server.getPlayerCount() != 0) HUDController.update_hud(server, null);
         ci.cancel();
     }
 
     @Inject(method = {"onServerLoadedWorlds", "onServerClosed", "onServerDoneClosing", "onReload"},
-    *///?}
             at = @At("HEAD"), cancellable = true)
     private static void multickworld$runOnlyOnMain(MinecraftServer server, CallbackInfo ci) {
         if (server instanceof ChildServer) ci.cancel();
     }
 
     @Inject(method = "onPlayerLoggedIn", at = @At("HEAD"), cancellable = true)
-    private static void multickworld$joinOnlyOnMain(ServerPlayer player, CallbackInfo ci) {
-        if (player.level().getServer() instanceof ChildServer) ci.cancel();
+    private static void multickworld$joinChild(ServerPlayer player, CallbackInfo ci) {
+        if (!(player.level().getServer() instanceof ChildServer)) return;
+        HUDController.clearPlayer(player);
+        LoggerRegistry.playerConnected(player);
+        ci.cancel();
     }
 
     //? if >=1.20.2 {
@@ -50,7 +54,10 @@ abstract class CarpetServerMixin {
     /*@Inject(method = "onPlayerLoggedOut(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/chat/Component;)V",
             at = @At("HEAD"), cancellable = true)
     *///?}
-    private static void multickworld$leaveOnlyOnMain(ServerPlayer player, Component reason, CallbackInfo ci) {
-        if (player.level().getServer() instanceof ChildServer) ci.cancel();
+    private static void multickworld$leaveChild(ServerPlayer player, Component reason, CallbackInfo ci) {
+        if (!(player.level().getServer() instanceof ChildServer child)) return;
+        // A shadow can join before the original socket finishes disconnecting.
+        if (child.getPlayerList().getPlayer(player.getUUID()) == player) LoggerRegistry.playerDisconnected(player);
+        ci.cancel();
     }
 }

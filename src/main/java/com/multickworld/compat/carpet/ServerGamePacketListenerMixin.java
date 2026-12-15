@@ -3,7 +3,6 @@ package com.multickworld.compat.carpet;
 import carpet.patches.EntityPlayerMPFake;
 //? if >=1.20.2 {
 import carpet.CarpetServer;
-import com.multickworld.world.ChildServer;
 import net.minecraft.network.chat.Component;
 //?}
 import com.multickworld.social.Presence;
@@ -30,9 +29,7 @@ abstract class ServerGamePacketListenerMixin {
     //? if >=1.20.2 {
     @Inject(method = "switchToConfig", at = @At("HEAD"))
     private void multickworld$logoutBeforeMove(CallbackInfo ci) {
-        if (!(player.level().getServer() instanceof ChildServer)) {
-            CarpetServer.onPlayerLoggedOut(player, Component.translatable("disconnect.transfer"));
-        }
+        CarpetServer.onPlayerLoggedOut(player, Component.translatable("disconnect.transfer"));
     }
     //?}
 }

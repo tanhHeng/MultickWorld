@@ -11,6 +11,9 @@
     "CarpetServerMixin",
     "CarpetTISAdditionServerMixin",
     "FakeClientConnectionMixin",
+    "HUDControllerMixin",
+    "LoggerMixin",
+    "LoggerRegistryMixin",
     "PlayerListMixin",
     "ScriptCommandMixin"
   ],
