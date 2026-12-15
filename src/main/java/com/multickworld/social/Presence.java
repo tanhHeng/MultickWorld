@@ -216,9 +216,11 @@ public final class Presence {
                 }
                 world.execute(() -> {
                     if (!world.isSameThread()) return;
-                    var player = world.getPlayerList().getPlayer(id);
-                    if (player != null && player.connection.connection == connection) {
+                    // Concurrent fake spawns can share a UUID, but not a connection.
+                    for (var player : world.getPlayerList().getPlayers()) {
+                        if (player.connection.connection != connection) continue;
                         player.connection.disconnect(reason);
+                        return;
                     }
                 });
                 continue;
