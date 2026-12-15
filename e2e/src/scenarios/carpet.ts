@@ -73,6 +73,52 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
       const reply = await moving.command('script run 1+1', /^Scarpet runs only in world main$|^\s*= 2\s+\(/);
       assert.equal(reply, 'Scarpet runs only in world main');
     });
+    const rateReply = (rate: number) => new RegExp(ctx.carpetTick ? `^Current tps is: ${rate}\\.0$` : `^Set the target tick rate to ${rate}\\.0 per second$`);
+    async function hudTps(session: BotSession, min: number, max: number, message: string) {
+      let footer = '';
+      await waitFor(async () => {
+        footer = session.bot.tablist.footer.toString();
+        const tps = Number(/TPS: (\d+\.\d)/.exec(footer)?.[1]);
+        return tps >= min && tps <= max;
+      }, message).catch((cause: unknown) => { throw new Error(`${message}; footer: ${JSON.stringify(footer)}`, { cause }); });
+    }
+    async function moverTo(world: string) {
+      const arrived = arrival(ctx, moving, world);
+      moving.bot.chat(`/world tp ${world}`);
+      await arrived;
+      await moving.command(`world tp ${world}`, new RegExp(`^You are already in world ${world}$`));
+    }
+    await step('L1 alpha subscribed to TPS', () => moving.command('log tps', /^mw_mover subscribed to tps\.$/));
+    await step('L2 alpha slowed to 10 TPS', () => moving.command('tick rate 10', rateReply(10)));
+    await step('L2 alpha HUD showed alpha TPS', () => hudTps(moving, 8.5, 10, 'mw_mover HUD did not show alpha at 10 TPS'));
+    await step('L5 main HUD kept main TPS', () => hudTps(main, 18, 20, 'mw_carpet HUD did not show main at 20 TPS'));
+    await step('L3 alpha TNT logged only in alpha', async () => {
+      await main.command('log tnt', /^mw_carpet subscribed to tnt\.$/);
+      await moving.command('log tnt', /^mw_mover subscribed to tnt\.$/);
+      const mainTnt: string[] = [];
+      const listener = (line: string) => { if (/^P .* E /.test(line)) mainTnt.push(line); };
+      main.bot.on('messagestr', listener);
+      try {
+        const fuse = moving.bot.registry.version['>=']('1.20.5') ? 'fuse' : 'Fuse';
+        const received = await moving.command(`summon tnt ~ ~ ~10 {${fuse}:1}`, /^P .* E /).then(() => true, () => false);
+        await sleep(1_000);
+        console.log(`alpha TNT: mw_mover received ${received}, mw_carpet received ${JSON.stringify(mainTnt)}`);
+        assert.ok(received, 'mw_mover did not receive the alpha TNT log');
+        assert.deepEqual(mainTnt, [], 'alpha TNT was logged to mw_carpet in main');
+      } finally {
+        main.bot.removeListener('messagestr', listener);
+      }
+    });
+    await step('L4 mover HUD switched to main', async () => {
+      await moverTo('main');
+      await hudTps(moving, 18, 20, 'mw_mover HUD did not switch to main at 20 TPS');
+    });
+    await step('L1 subscription followed the mover to main', () => moving.command('log', /^\s*- tps:\s+Subscribed\s+\[X\]$/));
+    await step('L4 mover HUD switched back to alpha', async () => {
+      await moverTo('alpha');
+      await hudTps(moving, 8.5, 10, 'mw_mover HUD did not switch back to alpha at 10 TPS');
+    });
+    await step('L2 alpha restored 20 TPS', () => moving.command('tick rate 20', rateReply(20)));
     const alphaPlayers = /^alpha \(running, (\d+) player\(s\)\)$/;
     async function expectAlphaPlayers(expected: string, message: string) {
       await waitFor(async () => (await main.command('world list', alphaPlayers)).match(alphaPlayers)?.[1] === expected, message);
