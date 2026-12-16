@@ -42,8 +42,14 @@ abstract class PlayerListMixin {
         var login = (ClientboundLoginPacket) packet;
         listener.send(new ClientboundRespawnPacket(login.dimensionType(), login.dimension(), login.seed(),
                 login.gameType(), login.previousGameType(), login.isDebug(), login.isFlat(), (byte) 0,
-                login.lastDeathLocation(), login.portalCooldown()));
-    }
+                *///?}
+                //? if <1.20 {
+                /*login.lastDeathLocation()));
+                *///?} else if <1.20.2 {
+                /*login.lastDeathLocation(), login.portalCooldown()));
+                *///?}
+    //? if <1.20.2 {
+    /*}
 
     @Redirect(method = "placeNewPlayer", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/MinecraftServer;getServerResourcePack()Ljava/util/Optional;"))

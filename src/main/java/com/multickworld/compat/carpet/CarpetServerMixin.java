@@ -26,7 +26,7 @@ abstract class CarpetServerMixin {
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private static void multickworld$tickChild(MinecraftServer server, CallbackInfo ci) {
         if (!(server instanceof ChildServer)) return;
-        //? if <1.20.2 {
+        //? if >=1.20 && <1.20.2 {
         /*((carpet.fakes.MinecraftServerInterface) server).getTickRateManager().tick();
         carpet.CarpetSettings.impendingFillSkipUpdates.set(false);
         *///?}
@@ -42,7 +42,11 @@ abstract class CarpetServerMixin {
 
     @Inject(method = "onPlayerLoggedIn", at = @At("HEAD"), cancellable = true)
     private static void multickworld$joinChild(ServerPlayer player, CallbackInfo ci) {
+        //? if <1.20 {
+        /*if (!(player.server instanceof ChildServer)) return;
+        *///?} else {
         if (!(player.level().getServer() instanceof ChildServer)) return;
+        //?}
         HUDController.clearPlayer(player);
         LoggerRegistry.playerConnected(player);
         ci.cancel();
@@ -55,7 +59,11 @@ abstract class CarpetServerMixin {
             at = @At("HEAD"), cancellable = true)
     *///?}
     private static void multickworld$leaveChild(ServerPlayer player, Component reason, CallbackInfo ci) {
+        //? if <1.20 {
+        /*if (!(player.server instanceof ChildServer child)) return;
+        *///?} else {
         if (!(player.level().getServer() instanceof ChildServer child)) return;
+        //?}
         // A shadow can join before the original socket finishes disconnecting.
         if (child.getPlayerList().getPlayer(player.getUUID()) == player) LoggerRegistry.playerDisconnected(player);
         ci.cancel();

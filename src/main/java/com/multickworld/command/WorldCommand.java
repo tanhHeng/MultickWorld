@@ -15,6 +15,7 @@ import java.util.OptionalLong;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -66,9 +67,9 @@ public final class WorldCommand {
     private static int create(CommandContext<CommandSourceStack> ctx, OptionalLong seed) throws CommandSyntaxException {
         WorldName name = name(ctx);
         CommandSourceStack source = ctx.getSource();
-        source.sendSuccess(() -> Component.literal("Creating world " + name + "..."), true);
+        success(source, () -> Component.literal("Creating world " + name + "..."), true);
         reply(source, WorldManager.get().create(name, seed),
-                server -> source.sendSuccess(() -> Component.literal("Created world " + name), true));
+                server -> success(source, () -> Component.literal("Created world " + name), true));
         return 1;
     }
 
@@ -76,7 +77,7 @@ public final class WorldCommand {
         WorldName name = name(ctx);
         CommandSourceStack source = ctx.getSource();
         reply(source, WorldManager.get().delete(name),
-                done -> source.sendSuccess(() -> Component.literal("Deleted world " + name), true));
+                done -> success(source, () -> Component.literal("Deleted world " + name), true));
         return 1;
     }
 
@@ -91,7 +92,7 @@ public final class WorldCommand {
         }
         CompletableFuture<MinecraftServer> destination = worlds.open(name);
         if (!destination.isDone()) {
-            source.sendSuccess(() -> Component.literal("World " + name + " is starting..."), false);
+            success(source, () -> Component.literal("World " + name + " is starting..."), false);
         }
         reply(source, destination, server -> {
             if (here.getPlayerList().getPlayer(player.getUUID()) == player) Handoff.move(player, server);
@@ -102,9 +103,17 @@ public final class WorldCommand {
     private static int list(CommandContext<CommandSourceStack> ctx) {
         for (WorldStatus status : WorldManager.get().list()) {
             String state = status.running() ? "running, " + status.players() + " player(s)" : "stopped";
-            ctx.getSource().sendSuccess(() -> Component.literal(status.name() + " (" + state + ")"), false);
+            success(ctx.getSource(), () -> Component.literal(status.name() + " (" + state + ")"), false);
         }
         return 1;
+    }
+
+    private static void success(CommandSourceStack source, Supplier<Component> message, boolean broadcast) {
+        //? if <1.20 {
+        /*source.sendSuccess(message.get(), broadcast);
+        *///?} else {
+        source.sendSuccess(message, broadcast);
+        //?}
     }
 
     /**

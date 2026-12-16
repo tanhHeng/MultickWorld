@@ -28,7 +28,11 @@ abstract class PlayerListMixin {
             CommonListenerCookie cookie,
             //?}
             CallbackInfo ci, @Share("returning") LocalBooleanRef returning) {
+        //? if <1.20 {
+        /*if (player.server instanceof ChildServer) return;
+        *///?} else {
         if (player.level().getServer() instanceof ChildServer) return;
+        //?}
         //? if >=1.20.2 {
         returning.set(Presence.isOnline(player.getUUID()));
         //?} else {

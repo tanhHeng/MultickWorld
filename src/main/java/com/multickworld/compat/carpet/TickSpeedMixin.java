@@ -1,6 +1,6 @@
 package com.multickworld.compat.carpet;
 
-//? if <1.20.2 {
+//? if >=1.20 && <1.20.2 {
 /*import carpet.CarpetServer;
 import carpet.helpers.ServerTickRateManager;
 import carpet.helpers.TickSpeed;

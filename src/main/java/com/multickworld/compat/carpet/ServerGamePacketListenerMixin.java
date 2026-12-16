@@ -22,7 +22,11 @@ abstract class ServerGamePacketListenerMixin {
     @Inject(method = "onDisconnect", at = @At("RETURN"))
     private void multickworld$forgetFake(CallbackInfo ci) {
         if (player instanceof EntityPlayerMPFake) {
+            //? if <1.20 {
+            /*Presence.disconnected(player.connection.connection, player.server);
+            *///?} else {
             Presence.disconnected(player.connection.connection, player.level().getServer());
+            //?}
         }
     }
 

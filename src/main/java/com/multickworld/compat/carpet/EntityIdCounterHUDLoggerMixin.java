@@ -26,7 +26,11 @@ abstract class EntityIdCounterHUDLoggerMixin {
             target = "Lcarpettisaddition/CarpetTISAdditionServer;minecraft_server:Lnet/minecraft/server/MinecraftServer;"))
     private MinecraftServer multickworld$origin(MinecraftServer main, Entity entity) {
         // Entities can be constructed on a worker before the log is scheduled.
+        //? if <1.20 {
+        /*if (entity.getLevel() instanceof ServerLevel level) return level.getServer();
+        *///?} else {
         if (entity.level() instanceof ServerLevel level) return level.getServer();
+        //?}
         var child = ChildServer.current();
         return child == null ? main : child;
     }

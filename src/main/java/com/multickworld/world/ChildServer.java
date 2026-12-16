@@ -124,7 +124,11 @@ public final class ChildServer extends MinecraftServer {
     static ChildServer start(MinecraftServer main, Path root, WorldName name, boolean create, OptionalLong seed,
             Consumer<ChildServer> ready) throws Exception {
         Files.createDirectories(root);
+        //? if <1.20 {
+        /*LevelStorageAccess storage = LevelStorageSource.createDefault(root).createAccess(name.value());
+        *///?} else {
         LevelStorageAccess storage = LevelStorageSource.createDefault(root).validateAndCreateAccess(name.value());
+        //?}
         try {
             PackRepository packs = new PackRepository(sink -> main.getPackRepository().getSelectedPacks().forEach(sink));
             var init = new WorldLoader.InitConfig(

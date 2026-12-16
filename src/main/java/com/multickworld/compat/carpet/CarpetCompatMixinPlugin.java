@@ -11,7 +11,7 @@ public final class CarpetCompatMixinPlugin implements IMixinConfigPlugin {
         if (!FabricLoader.getInstance().isModLoaded("carpet")) return List.of();
         var mixins = new ArrayList<String>();
         mixins.add("ServerGamePacketListenerMixin");
-        //? if <1.20.2 {
+        //? if >=1.20 && <1.20.2 {
         /*mixins.addAll(List.of("TickSpeedMixin", "TickSyncedBorderMixin", "ServerTickRateManagerMixin",
                 "ServerNetworkHandlerMixin", "TickDataMixin"));
         *///?}

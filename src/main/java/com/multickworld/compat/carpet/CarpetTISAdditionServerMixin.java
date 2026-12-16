@@ -173,10 +173,12 @@ abstract class MobcapsLocalOptionsMixin {
 
 @Mixin(value = DefaultTickWarpInfo.class, remap = false)
 abstract class TickWarpInfoMixin {
+    //? if >=1.20 {
     @ModifyExpressionValue(method = "trm", at = @At(value = "FIELD",
             target = "Lcarpettisaddition/CarpetTISAdditionServer;minecraft_server:Lnet/minecraft/server/MinecraftServer;"))
     private static MinecraftServer multickworld$tickManager(MinecraftServer main) {
         var child = ChildServer.current();
         return child == null ? main : child;
     }
+    //?}
 }
