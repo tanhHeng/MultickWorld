@@ -141,7 +141,9 @@ export default async function handoff(ctx: ScenarioContext): Promise<void> {
     const countApples = 'clear @s minecraft:apple 0';
     await hand.command(countApples, /^No items were found on player mw_hand$/);
     await move('alpha');
-    await hand.command(countApples, /^Found 1 matching item\(s\) on player mw_hand$/);
+    const found = hand.bot.registry.version['>=']('1.19.4')
+      ? /^Found 1 matching item\(s\) on player mw_hand$/ : /^Found 1 matching items on player mw_hand$/;
+    await hand.command(countApples, found);
     console.log('Alpha inventory retained its apple; main had none');
 
     let mainUpdates = 0;
