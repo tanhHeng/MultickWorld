@@ -137,6 +137,28 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
     async function expectAlphaPlayers(expected: string, message: string) {
       await waitFor(async () => (await main.command('world list', alphaPlayers)).match(alphaPlayers)?.[1] === expected, message);
     }
+    await step('L2 packet totals changed with both players in alpha and slow main', async () => {
+      await main.command('tick rate 1', rateReply(1));
+      const arrived = arrival(ctx, main, 'alpha');
+      main.bot.chat('/world tp alpha');
+      await arrived;
+      try {
+        await expectAlphaPlayers('2', 'Both players did not arrive in alpha');
+        await moving.command('log packets', /^mw_mover subscribed to packets\.$/);
+        const samples = new Set<string>();
+        await waitFor(async () => {
+          const sample = /I\/\d+ O\/\d+/.exec(moving.bot.tablist.footer.toString())?.[0];
+          if (sample) samples.add(sample);
+          return samples.size >= 3;
+        }, 'Packet totals did not keep changing in alpha');
+        await moving.command('log packets', /^mw_mover unsubscribed from packets\.$/);
+      } finally {
+        const returned = arrival(ctx, main, 'main');
+        main.bot.chat('/world tp main');
+        await returned;
+        await main.command('tick rate 20', rateReply(20));
+      }
+    });
     const watchers = [main, moving].map(({ bot }) => {
       const lines: string[] = [];
       bot.on('messagestr', line => { lines.push(line); });
