@@ -16,6 +16,12 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(value = EntityIdCounterHUDLogger.class, remap = false)
 abstract class EntityIdCounterHUDLoggerMixin {
+    // HUD refresh already holds this monitor while reading the sampling window.
+    @WrapMethod(method = "tick")
+    private void multickworld$sample(Operation<Void> original) {
+        synchronized (LoggerRegistry.class) { original.call(); }
+    }
+
     @ModifyExpressionValue(method = "onEntityIdCounterAdded", at = @At(value = "FIELD",
             target = "Lcarpettisaddition/CarpetTISAdditionServer;minecraft_server:Lnet/minecraft/server/MinecraftServer;"))
     private MinecraftServer multickworld$origin(MinecraftServer main, Entity entity) {
