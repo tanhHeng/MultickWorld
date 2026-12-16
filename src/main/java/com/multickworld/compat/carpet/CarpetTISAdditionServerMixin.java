@@ -5,6 +5,7 @@ import carpettisaddition.CarpetTISAdditionServer;
 import carpettisaddition.commands.lifetime.LifeTimeTracker;
 import carpettisaddition.commands.lifetime.LifeTimeWorldTracker;
 import carpettisaddition.commands.lifetime.interfaces.ServerWorldWithLifeTimeTracker;
+import carpettisaddition.logging.loggers.entityIdCounter.EntityIdCounterHUDLogger;
 import carpettisaddition.helpers.rule.persistentLoggerSubscription.LoggerSubscriptionStorage;
 import carpettisaddition.logging.loggers.lightqueue.LightQueueHUDLogger;
 import carpettisaddition.logging.loggers.microtiming.MicroTimingLoggerManager;
@@ -52,6 +53,7 @@ abstract class TISChildTickMixin {
     @Inject(method = "tick", at = @At("HEAD"), order = 900)
     private static void multickworld$tickLoggers(MinecraftServer server, CallbackInfo ci) {
         if (!(server instanceof ChildServer)) return;
+        EntityIdCounterHUDLogger.getInstance().tick();
         LightQueueHUDLogger.getInstance().tick();
         MicroTimingMarkerManager.getInstance().tick();
     }

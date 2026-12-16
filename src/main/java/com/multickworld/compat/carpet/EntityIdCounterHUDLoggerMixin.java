@@ -4,6 +4,7 @@ import carpet.logging.Logger;
 import carpet.logging.LoggerRegistry;
 import carpettisaddition.logging.loggers.AbstractLogger;
 import carpettisaddition.logging.loggers.entityIdCounter.EntityIdCounterHUDLogger;
+import carpettisaddition.logging.loggers.entityIdCounter.EntityIdCounterSampler;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -12,14 +13,18 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(value = EntityIdCounterHUDLogger.class, remap = false)
 abstract class EntityIdCounterHUDLoggerMixin {
-    // HUD refresh already holds this monitor while reading the sampling window.
-    @WrapMethod(method = "tick")
-    private void multickworld$sample(Operation<Void> original) {
-        synchronized (LoggerRegistry.class) { original.call(); }
+    @Unique private static final ThreadLocal<EntityIdCounterSampler> multickworld$sampler =
+            ThreadLocal.withInitial(EntityIdCounterSampler::new);
+
+    @ModifyExpressionValue(method = {"tick", "onHudUpdate"}, require = 2, at = @At(value = "FIELD",
+            target = "Lcarpettisaddition/logging/loggers/entityIdCounter/EntityIdCounterHUDLogger;entityIdCounterSampler:Lcarpettisaddition/logging/loggers/entityIdCounter/EntityIdCounterSampler;"))
+    private EntityIdCounterSampler multickworld$currentSampler(EntityIdCounterSampler main) {
+        return ChildServer.current() == null ? main : multickworld$sampler.get();
     }
 
     @ModifyExpressionValue(method = "onEntityIdCounterAdded", at = @At(value = "FIELD",
