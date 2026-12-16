@@ -6,10 +6,14 @@ import carpettisaddition.logging.loggers.microtiming.MicroTimingLoggerManager;
 import carpettisaddition.logging.loggers.microtiming.utils.MicroTimingUtil;
 import carpettisaddition.logging.loggers.mobcapsLocal.MobcapsLocalLogger;
 import carpettisaddition.logging.loggers.tickwarp.DefaultTickWarpInfo;
+import carpettisaddition.utils.compat.DimensionWrapper;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.multickworld.world.ChildServer;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.LocalMobCapCalculator;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -72,9 +76,28 @@ abstract class MicroTimingUtilMixin {
 
 @Mixin(value = MobcapsLocalLogger.class, remap = false)
 abstract class MobcapsLocalLoggerMixin {
+    @Unique private static final ThreadLocal<Map<DimensionWrapper, LocalMobCapCalculator>> multickworld$cappers =
+            ThreadLocal.withInitial(HashMap::new);
+
+    @ModifyExpressionValue(method = {"setCapper", "withLocalMobcapContext"}, require = 2, at = @At(value = "FIELD",
+            target = "Lcarpettisaddition/logging/loggers/mobcapsLocal/MobcapsLocalLogger;capperMap:Ljava/util/Map;"))
+    private Map<DimensionWrapper, LocalMobCapCalculator> multickworld$currentCappers(Map<DimensionWrapper, LocalMobCapCalculator> main) {
+        return ChildServer.current() == null ? main : multickworld$cappers.get();
+    }
+
     @ModifyExpressionValue(method = "onHudUpdate", at = @At(value = "FIELD",
             target = "Lcarpettisaddition/CarpetTISAdditionServer;minecraft_server:Lnet/minecraft/server/MinecraftServer;"))
     private MinecraftServer multickworld$mobcaps(MinecraftServer main) {
+        var child = ChildServer.current();
+        return child == null ? main : child;
+    }
+}
+
+@Mixin(targets = "carpettisaddition.logging.loggers.mobcapsLocal.MobcapsLocalLogger$1", remap = false)
+abstract class MobcapsLocalOptionsMixin {
+    @ModifyExpressionValue(method = "getOptions", at = @At(value = "FIELD",
+            target = "Lcarpettisaddition/CarpetTISAdditionServer;minecraft_server:Lnet/minecraft/server/MinecraftServer;"))
+    private MinecraftServer multickworld$players(MinecraftServer main) {
         var child = ChildServer.current();
         return child == null ? main : child;
     }
