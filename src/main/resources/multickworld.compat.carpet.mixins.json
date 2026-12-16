@@ -20,6 +20,7 @@
     "MobcapsLocalLoggerMixin",
     "PlayerListMixin",
     "ScriptCommandMixin",
+    "SpawnReporterMixin",
     "TickWarpInfoMixin"
   ],
   "injectors": {
