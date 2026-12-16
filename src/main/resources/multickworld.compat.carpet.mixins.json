@@ -15,6 +15,7 @@
     "FakeClientConnectionMixin",
     "GameUtilsMixin",
     "HUDControllerMixin",
+    "HUDIntervalAccessor",
     "LifeTimeTrackerMixin",
     "LightQueueHUDLoggerMixin",
     "LoggerMixin",
@@ -28,6 +29,7 @@
     "PlayerListMixin",
     "ScriptCommandMixin",
     "SpawnReporterMixin",
+    "TISChildTickMixin",
     "TickWarpInfoMixin"
   ],
   "injectors": {

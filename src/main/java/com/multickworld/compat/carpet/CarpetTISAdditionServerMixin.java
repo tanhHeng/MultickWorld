@@ -1,5 +1,6 @@
 package com.multickworld.compat.carpet;
 
+import carpet.CarpetServer;
 import carpettisaddition.CarpetTISAdditionServer;
 import carpettisaddition.commands.lifetime.LifeTimeTracker;
 import carpettisaddition.commands.lifetime.LifeTimeWorldTracker;
@@ -42,6 +43,17 @@ abstract class CarpetTISAdditionServerMixin {
         MicroTimingLoggerManager.attachServer(server);
         LightQueueHUDLogger.getInstance().attachServer(server);
         ci.cancel();
+    }
+}
+
+@Mixin(value = CarpetServer.class, remap = false)
+abstract class TISChildTickMixin {
+    // Run before CarpetServerMixin cancels the child tick.
+    @Inject(method = "tick", at = @At("HEAD"), order = 900)
+    private static void multickworld$tickLoggers(MinecraftServer server, CallbackInfo ci) {
+        if (!(server instanceof ChildServer)) return;
+        LightQueueHUDLogger.getInstance().tick();
+        MicroTimingMarkerManager.getInstance().tick();
     }
 }
 

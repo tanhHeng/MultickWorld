@@ -3,7 +3,6 @@ package com.multickworld.compat.carpet;
 import carpet.logging.HUDController;
 import carpet.logging.Logger;
 import carpet.logging.LoggerRegistry;
-import carpettisaddition.CarpetTISAdditionSettings;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.multickworld.world.ChildServer;
@@ -28,7 +27,7 @@ abstract class HUDControllerMixin {
     @Unique private static long multickworld$sampleTime;
 
     @Unique private static int multickworld$interval() {
-        return multickworld$tis ? CarpetTISAdditionSettings.HUDLoggerUpdateInterval : 20;
+        return multickworld$tis ? HUDIntervalAccessor.multickworld$interval() : 20;
     }
 
     @WrapMethod(method = "update_hud")
