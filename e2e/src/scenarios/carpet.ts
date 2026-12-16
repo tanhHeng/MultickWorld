@@ -96,10 +96,14 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
       await hudTps(main, 18, 20, 'mw_carpet HUD did not show main at 20 TPS');
     });
     await step('L2 alpha displayed light queues and kept ticking', async () => {
+      async function queueRates(symbol: string) {
+        const footer = moving.bot.tablist.footer.toString();
+        return footer.includes(`LQ(${symbol})`) && /Light I\/O: \d+[.,]\d+\/\d+[.,]\d+/.test(footer);
+      }
       await moving.command('log lightQueue', /^mw_mover subscribed to lightQueue\.$/);
-      await waitFor(async () => moving.bot.tablist.footer.toString().includes('LQ(O)'), 'Missing alpha overworld light queue');
+      await waitFor(() => queueRates('O'), 'Missing finite alpha overworld light rates');
       await moving.command('log lightQueue the_nether', /^Subscribed to lightQueue\(the_nether\)$/);
-      await waitFor(async () => moving.bot.tablist.footer.toString().includes('LQ(N)'), 'Missing alpha nether light queue');
+      await waitFor(() => queueRates('N'), 'Missing finite alpha nether light rates');
       await moving.command('log lightQueue', /^mw_mover unsubscribed from lightQueue\.$/);
     });
     await step('L1 alpha rejected a fake named after the main player', async () => {
