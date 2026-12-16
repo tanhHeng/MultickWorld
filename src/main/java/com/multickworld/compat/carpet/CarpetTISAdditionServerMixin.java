@@ -4,12 +4,14 @@ import carpettisaddition.CarpetTISAdditionServer;
 import carpettisaddition.commands.lifetime.LifeTimeTracker;
 import carpettisaddition.commands.lifetime.LifeTimeWorldTracker;
 import carpettisaddition.commands.lifetime.interfaces.ServerWorldWithLifeTimeTracker;
+import carpettisaddition.helpers.rule.persistentLoggerSubscription.LoggerSubscriptionStorage;
 import carpettisaddition.logging.loggers.lightqueue.LightQueueHUDLogger;
 import carpettisaddition.logging.loggers.microtiming.MicroTimingLoggerManager;
 import carpettisaddition.logging.loggers.microtiming.marker.MicroTimingMarkerManager;
 import carpettisaddition.logging.loggers.microtiming.utils.MicroTimingUtil;
 import carpettisaddition.logging.loggers.mobcapsLocal.MobcapsLocalLogger;
 import carpettisaddition.logging.loggers.tickwarp.DefaultTickWarpInfo;
+import carpettisaddition.utils.GameUtils;
 import carpettisaddition.utils.compat.DimensionWrapper;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
@@ -28,12 +30,28 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = CarpetTISAdditionServer.class, remap = false)
 abstract class CarpetTISAdditionServerMixin {
+    // TIS otherwise reads the file lazily during the first locked registry change.
+    @Inject(method = "onServerLoaded", at = @At("RETURN"))
+    private void multickworld$loadSubscriptions(MinecraftServer server, CallbackInfo ci) {
+        LoggerSubscriptionStorage.getInstance().load();
+    }
+
     @Inject(method = "onServerLoadedWorlds$TISCM", at = @At("HEAD"), cancellable = true)
     private void multickworld$loadWorldsOnlyOnMain(MinecraftServer server, CallbackInfo ci) {
         if (!(server instanceof ChildServer)) return;
         MicroTimingLoggerManager.attachServer(server);
         LightQueueHUDLogger.getInstance().attachServer(server);
         ci.cancel();
+    }
+}
+
+@Mixin(value = GameUtils.class, remap = false)
+abstract class GameUtilsMixin {
+    @ModifyExpressionValue(method = "getPlayerFromName", at = @At(value = "FIELD",
+            target = "Lcarpettisaddition/CarpetTISAdditionServer;minecraft_server:Lnet/minecraft/server/MinecraftServer;"))
+    private static MinecraftServer multickworld$subscriptionOwner(MinecraftServer main) {
+        var child = ChildServer.current();
+        return child == null ? main : child;
     }
 }
 
