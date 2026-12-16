@@ -102,6 +102,10 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
       await waitFor(async () => moving.bot.tablist.footer.toString().includes('LQ(N)'), 'Missing alpha nether light queue');
       await moving.command('log lightQueue', /^mw_mover unsubscribed from lightQueue\.$/);
     });
+    await step('L1 alpha rejected a fake named after the main player', async () => {
+      await moving.command('player mw_carpet spawn', /^Player mw_carpet is already logged on$/);
+      await main.command('log', /^\s*- tps:\s+Subscribed\s+\[X\]$/);
+    });
     await step('L3 alpha TNT logged only in alpha', async () => {
       await main.command('log tnt', /^mw_carpet subscribed to tnt\.$/);
       await moving.command('log tnt', /^mw_mover subscribed to tnt\.$/);
