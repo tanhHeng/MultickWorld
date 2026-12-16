@@ -34,6 +34,7 @@ public final class Presence {
 
     private static final class Session {
         final UUID id;
+        String name;
         Component leave;
         Placement placement;
         //? if <1.20.2 {
@@ -129,6 +130,7 @@ public final class Presence {
             //? if <1.20.2 {
             /*first = session.leave == null;
             *///?}
+            session.name = player.getScoreboardName();
             session.leave = Component.translatable("multiplayer.player.left", name).withStyle(ChatFormatting.YELLOW);
             session.placement = placement;
         }
@@ -178,6 +180,12 @@ public final class Presence {
     /** Mixin linkage for vanilla's duplicate-login wait check. */
     public static synchronized boolean isOnline(UUID id) {
         for (Session session : SESSIONS.values()) if (session.id.equals(id)) return true;
+        return false;
+    }
+
+    /** Matches vanilla's player-name check, including sessions between placements. */
+    public static synchronized boolean isOnline(String name) {
+        for (Session session : SESSIONS.values()) if (name.equalsIgnoreCase(session.name)) return true;
         return false;
     }
 

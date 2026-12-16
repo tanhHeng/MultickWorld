@@ -24,6 +24,7 @@
     "MicroTimingUtilMixin",
     "MobcapsLocalLoggerMixin",
     "MobcapsLocalOptionsMixin",
+    "PlayerCommandMixin",
     "PlayerListMixin",
     "ScriptCommandMixin",
     "SpawnReporterMixin",
