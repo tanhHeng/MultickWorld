@@ -91,7 +91,10 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
     await step('L1 alpha subscribed to TPS', () => moving.command('log tps', /^mw_mover subscribed to tps\.$/));
     await step('L2 alpha slowed to 10 TPS', () => moving.command('tick rate 10', rateReply(10)));
     await step('L2 alpha HUD showed alpha TPS', () => hudTps(moving, 8.5, 10, 'mw_mover HUD did not show alpha at 10 TPS'));
-    await step('L5 main HUD kept main TPS', () => hudTps(main, 18, 20, 'mw_carpet HUD did not show main at 20 TPS'));
+    await step('L5 main HUD kept main TPS', async () => {
+      await once(main.bot._client, 'playerlist_header', { signal: AbortSignal.timeout(20_000) });
+      await hudTps(main, 18, 20, 'mw_carpet HUD did not show main at 20 TPS');
+    });
     await step('L3 alpha TNT logged only in alpha', async () => {
       await main.command('log tnt', /^mw_carpet subscribed to tnt\.$/);
       await moving.command('log tnt', /^mw_mover subscribed to tnt\.$/);
