@@ -1,6 +1,9 @@
 package com.multickworld.compat.carpet;
 
 import carpettisaddition.CarpetTISAdditionServer;
+import carpettisaddition.commands.lifetime.LifeTimeTracker;
+import carpettisaddition.commands.lifetime.LifeTimeWorldTracker;
+import carpettisaddition.commands.lifetime.interfaces.ServerWorldWithLifeTimeTracker;
 import carpettisaddition.logging.loggers.lightqueue.LightQueueHUDLogger;
 import carpettisaddition.logging.loggers.microtiming.MicroTimingLoggerManager;
 import carpettisaddition.logging.loggers.microtiming.marker.MicroTimingMarkerManager;
@@ -12,8 +15,10 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.multickworld.world.ChildServer;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LocalMobCapCalculator;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -29,6 +34,25 @@ abstract class CarpetTISAdditionServerMixin {
         MicroTimingLoggerManager.attachServer(server);
         LightQueueHUDLogger.getInstance().attachServer(server);
         ci.cancel();
+    }
+}
+
+@Mixin(value = LifeTimeTracker.class, remap = false)
+abstract class LifeTimeTrackerMixin {
+    // Each level already owns its tracker. TIS indexes only main's levels at startup.
+    @Unique private static final ThreadLocal<Map<ServerLevel, LifeTimeWorldTracker>> multickworld$trackers =
+            ThreadLocal.withInitial(() -> {
+                var trackers = new LinkedHashMap<ServerLevel, LifeTimeWorldTracker>();
+                for (ServerLevel level : ChildServer.current().getAllLevels()) {
+                    trackers.put(level, ((ServerWorldWithLifeTimeTracker) level).getLifeTimeWorldTracker$TISCM());
+                }
+                return trackers;
+            });
+
+    @ModifyExpressionValue(method = {"getTracker", "getAvailableEntityType"}, require = 2, at = @At(value = "FIELD",
+            target = "Lcarpettisaddition/commands/lifetime/LifeTimeTracker;trackers:Ljava/util/Map;"))
+    private Map<ServerLevel, LifeTimeWorldTracker> multickworld$levels(Map<ServerLevel, LifeTimeWorldTracker> main) {
+        return ChildServer.current() == null ? main : multickworld$trackers.get();
     }
 }
 
