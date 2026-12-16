@@ -1,11 +1,13 @@
 package com.multickworld.compat.carpet;
 
 import carpettisaddition.CarpetTISAdditionServer;
+import carpettisaddition.logging.loggers.lightqueue.LightQueueHUDLogger;
 import carpettisaddition.logging.loggers.microtiming.MicroTimingLoggerManager;
 import carpettisaddition.logging.loggers.microtiming.utils.MicroTimingUtil;
 import carpettisaddition.logging.loggers.mobcapsLocal.MobcapsLocalLogger;
 import carpettisaddition.logging.loggers.tickwarp.DefaultTickWarpInfo;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.multickworld.world.ChildServer;
 import net.minecraft.server.MinecraftServer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,7 +22,19 @@ abstract class CarpetTISAdditionServerMixin {
     private void multickworld$loadWorldsOnlyOnMain(MinecraftServer server, CallbackInfo ci) {
         if (!(server instanceof ChildServer)) return;
         MicroTimingLoggerManager.attachServer(server);
+        LightQueueHUDLogger.getInstance().attachServer(server);
         ci.cancel();
+    }
+}
+
+@Mixin(value = LightQueueHUDLogger.class, remap = false)
+abstract class LightQueueHUDLoggerMixin {
+    @Unique private static final ThreadLocal<LightQueueHUDLogger> multickworld$queues =
+            ThreadLocal.withInitial(LightQueueHUDLogger::new);
+
+    @ModifyReturnValue(method = "getInstance", at = @At("RETURN"))
+    private static LightQueueHUDLogger multickworld$currentQueues(LightQueueHUDLogger main) {
+        return ChildServer.current() == null ? main : multickworld$queues.get();
     }
 }
 

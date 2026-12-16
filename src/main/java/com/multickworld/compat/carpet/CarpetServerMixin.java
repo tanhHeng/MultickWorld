@@ -4,17 +4,22 @@ import carpet.CarpetServer;
 import carpet.logging.HUDController;
 import carpet.logging.LoggerRegistry;
 import carpet.script.external.Carpet;
+import carpettisaddition.logging.loggers.lightqueue.LightQueueHUDLogger;
 import com.multickworld.world.ChildServer;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = CarpetServer.class, remap = false)
 abstract class CarpetServerMixin {
+    @Unique private static final boolean multickworld$tis = FabricLoader.getInstance().isModLoaded("carpet-tis-addition");
+
     // Run before TIS's HEAD injection, which also captures the server globally.
     @Inject(method = "onServerLoaded", at = @At("HEAD"), cancellable = true, order = 900)
     private static void multickworld$skipChildLoad(MinecraftServer server, CallbackInfo ci) {
@@ -31,6 +36,7 @@ abstract class CarpetServerMixin {
         carpet.CarpetSettings.impendingFillSkipUpdates.set(false);
         *///?}
         if (server.getPlayerCount() != 0) HUDController.update_hud(server, null);
+        if (multickworld$tis) LightQueueHUDLogger.getInstance().tick();
         ci.cancel();
     }
 
