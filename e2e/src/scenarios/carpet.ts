@@ -149,12 +149,23 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
       try {
         await expectAlphaPlayers('2', 'Both players did not arrive in alpha');
         await moving.command('log packets', /^mw_mover subscribed to packets\.$/);
-        const samples = new Set<string>();
-        await waitFor(async () => {
-          const sample = /I\/\d+ O\/\d+/.exec(moving.bot.tablist.footer.toString())?.[0];
-          if (sample) samples.add(sample);
-          return samples.size >= 3;
-        }, 'Packet totals did not keep changing in alpha');
+        const signal = AbortSignal.timeout(20_000);
+        async function incoming() {
+          await once(moving.bot._client, 'playerlist_header', { signal });
+          const footer = moving.bot.tablist.footer.toString();
+          const sample = /I\/(\d+) O\/\d+/.exec(footer);
+          assert.ok(sample, `Missing packet totals: ${footer}`);
+          return Number(sample[1]);
+        }
+        // Discard the first accumulated sample. A burst may straddle a sample boundary.
+        const burst = 256;
+        let count = await incoming();
+        while (count >= burst / 2) count = await incoming();
+        do {
+          for (let i = 0; i < burst; i++) main.bot.swingArm('right');
+          count = await incoming();
+        } while (count < burst / 2);
+        while (count >= burst / 2) count = await incoming();
         await moving.command('log packets', /^mw_mover unsubscribed from packets\.$/);
       } finally {
         const returned = arrival(ctx, main, 'main');
