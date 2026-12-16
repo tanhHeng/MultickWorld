@@ -8,6 +8,7 @@
     "AppStoreManagerMixin",
     "CarpetEventCallbackListMixin",
     "AbstractLoggerMixin",
+    "CarpetPlayersMixin",
     "CarpetScriptServerMixin",
     "CarpetServerMixin",
     "CarpetTISAdditionServerMixin",
