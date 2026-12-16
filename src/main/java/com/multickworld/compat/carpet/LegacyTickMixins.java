@@ -7,6 +7,7 @@ import carpet.helpers.EntityPlayerActionPack;
 import carpet.helpers.TickSpeed;
 import carpet.logging.HUDController;
 import carpet.network.CarpetClient;
+import carpet.network.ServerNetworkHandler;
 import carpet.script.external.Carpet;
 import carpettisaddition.logging.loggers.tickwarp.DefaultTickWarpInfo;
 import carpettisaddition.logging.loggers.tickwarp.MemorizedTickWarpInfo;
@@ -15,10 +16,12 @@ import carpettisaddition.logging.loggers.tickwarp.TickWarpInfo;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.multickworld.compat.CarpetTickState;
+import com.multickworld.social.Presence;
 import com.multickworld.world.ChildServer;
 import io.netty.buffer.Unpooled;
 import java.util.function.BiConsumer;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundCustomPayloadPacket;
 import net.minecraft.server.MinecraftServer;
@@ -72,6 +75,16 @@ abstract class LegacyTickFieldsMixin {
 
 @Mixin(PlayerList.class)
 abstract class TickSnapshotMixin {
+    // HI makes the client reset its tick state on disconnect. Moves already received HI on this socket.
+    @Inject(method = "placeNewPlayer", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/players/PlayerList;sendLevelInfo(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/level/ServerLevel;)V"))
+    private void multickworld$greetDirectLogin(Connection connection, ServerPlayer player, CallbackInfo ci) {
+        if (player.server instanceof ChildServer && !(connection instanceof Presence.FakeConnection)
+                && !connection.isMemoryConnection() && !Presence.transferring(connection)) {
+            ServerNetworkHandler.onPlayerJoin(player);
+        }
+    }
+
     // Unlike later Carpet, 1.4.101 sends tick data only on HELLO, not on level entry.
     @Inject(method = "sendLevelInfo", at = @At("RETURN"))
     private void multickworld$snapshot(ServerPlayer player, ServerLevel level, CallbackInfo ci) {
