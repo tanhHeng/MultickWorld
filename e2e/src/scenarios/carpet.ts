@@ -95,6 +95,13 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
       await once(main.bot._client, 'playerlist_header', { signal: AbortSignal.timeout(20_000) });
       await hudTps(main, 18, 20, 'mw_carpet HUD did not show main at 20 TPS');
     });
+    await step('L2 alpha displayed light queues and kept ticking', async () => {
+      await moving.command('log lightQueue', /^mw_mover subscribed to lightQueue\.$/);
+      await waitFor(async () => moving.bot.tablist.footer.toString().includes('LQ(O)'), 'Missing alpha overworld light queue');
+      await moving.command('log lightQueue the_nether', /^Subscribed to lightQueue\(the_nether\)$/);
+      await waitFor(async () => moving.bot.tablist.footer.toString().includes('LQ(N)'), 'Missing alpha nether light queue');
+      await moving.command('log lightQueue', /^mw_mover unsubscribed from lightQueue\.$/);
+    });
     await step('L3 alpha TNT logged only in alpha', async () => {
       await main.command('log tnt', /^mw_carpet subscribed to tnt\.$/);
       await moving.command('log tnt', /^mw_mover subscribed to tnt\.$/);
