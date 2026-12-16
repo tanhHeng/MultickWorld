@@ -3,6 +3,7 @@ package com.multickworld.compat.carpet;
 import carpettisaddition.CarpetTISAdditionServer;
 import carpettisaddition.logging.loggers.lightqueue.LightQueueHUDLogger;
 import carpettisaddition.logging.loggers.microtiming.MicroTimingLoggerManager;
+import carpettisaddition.logging.loggers.microtiming.marker.MicroTimingMarkerManager;
 import carpettisaddition.logging.loggers.microtiming.utils.MicroTimingUtil;
 import carpettisaddition.logging.loggers.mobcapsLocal.MobcapsLocalLogger;
 import carpettisaddition.logging.loggers.tickwarp.DefaultTickWarpInfo;
@@ -61,6 +62,17 @@ abstract class MicroTimingLoggerManagerMixin {
             target = "Lcarpettisaddition/logging/loggers/microtiming/MicroTimingLoggerManager;instance:Lcarpettisaddition/logging/loggers/microtiming/MicroTimingLoggerManager;"))
     private static MicroTimingLoggerManager multickworld$currentManager(MicroTimingLoggerManager main) {
         return ChildServer.current() == null ? main : multickworld$manager.get();
+    }
+}
+
+@Mixin(value = MicroTimingMarkerManager.class, remap = false)
+abstract class MicroTimingMarkerManagerMixin {
+    @Unique private static final ThreadLocal<MicroTimingMarkerManager> multickworld$markers =
+            ThreadLocal.withInitial(MicroTimingMarkerManager::new);
+
+    @ModifyReturnValue(method = "getInstance", at = @At("RETURN"))
+    private static MicroTimingMarkerManager multickworld$currentMarkers(MicroTimingMarkerManager main) {
+        return ChildServer.current() == null ? main : multickworld$markers.get();
     }
 }
 

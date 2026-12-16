@@ -5,6 +5,7 @@ import carpet.logging.HUDController;
 import carpet.logging.LoggerRegistry;
 import carpet.script.external.Carpet;
 import carpettisaddition.logging.loggers.lightqueue.LightQueueHUDLogger;
+import carpettisaddition.logging.loggers.microtiming.marker.MicroTimingMarkerManager;
 import com.multickworld.world.ChildServer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
@@ -36,7 +37,10 @@ abstract class CarpetServerMixin {
         carpet.CarpetSettings.impendingFillSkipUpdates.set(false);
         *///?}
         if (server.getPlayerCount() != 0) HUDController.update_hud(server, null);
-        if (multickworld$tis) LightQueueHUDLogger.getInstance().tick();
+        if (multickworld$tis) {
+            LightQueueHUDLogger.getInstance().tick();
+            MicroTimingMarkerManager.getInstance().tick();
+        }
         ci.cancel();
     }
 

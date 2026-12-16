@@ -16,6 +16,7 @@
     "LoggerMixin",
     "LoggerRegistryMixin",
     "MicroTimingLoggerManagerMixin",
+    "MicroTimingMarkerManagerMixin",
     "MicroTimingUtilMixin",
     "MobcapsLocalLoggerMixin",
     "MobcapsLocalOptionsMixin",
