@@ -231,9 +231,15 @@ public final class ChildServer extends MinecraftServer {
         }
     }
 
+    // Fabric fires SERVER_STARTING in runServer before it calls initServer.
+    @Override
+    protected void runServer() {
+        CURRENT.set(this);
+        super.runServer();
+    }
+
     @Override
     protected boolean initServer() throws IOException {
-        CURRENT.set(this);
         loadLevel();
         // level.dat marks the world as existing (WorldManager) before the first autosave.
         if (create) storageSource.saveDataTag(registryAccess(), worldData);
