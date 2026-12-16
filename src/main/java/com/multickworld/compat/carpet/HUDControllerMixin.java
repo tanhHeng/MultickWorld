@@ -24,12 +24,16 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(value = HUDController.class, remap = false)
 abstract class HUDControllerMixin {
     @Unique private static final boolean multickworld$tis = FabricLoader.getInstance().isModLoaded("carpet-tis-addition");
-    @Unique private static Component[] multickworld$packets = new Component[0];
+    @Unique private static Component[] multickworld$packets;
+    @Unique private static long multickworld$sampleTime;
+
+    @Unique private static int multickworld$interval() {
+        return multickworld$tis ? CarpetTISAdditionSettings.HUDLoggerUpdateInterval : 20;
+    }
 
     @WrapMethod(method = "update_hud")
     private static void multickworld$refresh(MinecraftServer server, List<ServerPlayer> force, Operation<Void> original) {
-        int interval = multickworld$tis ? CarpetTISAdditionSettings.HUDLoggerUpdateInterval : 20;
-        if (force == null && server.getTickCount() % interval != 0) return;
+        if (force == null && server.getTickCount() % multickworld$interval() != 0) return;
         // Carpet clears, populates and sends one shared player_huds map per refresh.
         synchronized (LoggerRegistry.class) {
             if (server instanceof ChildServer && force == null) {
@@ -63,11 +67,15 @@ abstract class HUDControllerMixin {
         return ChildServer.current() == null ? HUDController.scarpet_headers : Map.of();
     }
 
-    // Only main samples and resets the shared network counters, even if all subscribers are in children.
+    // The first refresh in any world samples the JVM counters under the shared HUD lock.
     @Redirect(method = "update_hud", at = @At(value = "INVOKE", ordinal = 1,
             target = "Lcarpet/logging/Logger;log(Ljava/util/function/Supplier;)V"))
     private static void multickworld$packetSample(Logger logger, Supplier<Component[]> sample) {
-        if (ChildServer.current() == null) multickworld$packets = sample.get();
+        long now = System.nanoTime();
+        if (multickworld$packets == null || now - multickworld$sampleTime >= multickworld$interval() * 50_000_000L) {
+            multickworld$packets = sample.get();
+            multickworld$sampleTime = now;
+        }
         logger.log(() -> multickworld$packets);
     }
 }
