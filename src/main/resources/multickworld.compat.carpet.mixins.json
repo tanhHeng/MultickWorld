@@ -24,12 +24,10 @@
     "MicroTimingMarkerManagerMixin",
     "MicroTimingUtilMixin",
     "MobcapsLocalLoggerMixin",
-    "MobcapsLocalOptionsMixin",
     "PlayerCommandMixin",
     "PlayerListMixin",
     "ScriptCommandMixin",
     "SpawnReporterMixin",
-    "TISChildTickMixin",
     "TickWarpInfoMixin"
   ],
   "injectors": {
