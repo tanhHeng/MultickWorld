@@ -29,8 +29,7 @@ const perf1204 = ['nMhjKWVE', 'tPcwywUA'];
 // ViaFabric 0.4.18+109 embeds ViaVersion 5.3.2.
 const via1201 = ['2JihKmGc', 'cuDXYAU7'];
 const proxy1201 = ['XJmDAnj5'];
-export const baseCarpet1201 = 'K0Wj117C';
-const carpet1201 = [baseCarpet1201, 'tvGRwezn', 'gPJoJ3mr'];
+const carpet1201 = ['K0Wj117C', 'tvGRwezn', 'gPJoJ3mr'];
 const perf1201 = ['iEcXOkz4', '5X9KHmGM'];
 
 const proxy1194 = ['HuwRuGXe'];

@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { connect } from './bot.ts';
-import { baseCarpet1201, FABRIC_API, MOD_SETS } from './mods.ts';
+import { FABRIC_API, MOD_SETS } from './mods.ts';
 import startProduction, { relaunchWithoutMod } from './prod.ts';
 import { prepareRunDir, startServer } from './server.ts';
 import type { ScenarioContext, ScenarioModule, ServerHandle } from './types.ts';
@@ -31,8 +31,12 @@ async function run(): Promise<void> {
   let modSet = mods !== undefined && Object.hasOwn(sets, mods) ? sets[mods] : undefined;
   if (mods !== undefined && !modSet) throw new Error(`Unknown mod set ${mods} for Minecraft ${mc}`);
   const carpetTick = mc.localeCompare('1.20.3', 'en', { numeric: true }) < 0;
-  if (prod && scenario === 'handoff' && carpetTick && !modSet?.modrinth.includes(baseCarpet1201)) {
-    modSet = { ...modSet, modrinth: [...(modSet?.modrinth ?? []), baseCarpet1201] };
+  if (prod && scenario === 'handoff' && carpetTick) {
+    // Each carpet set lists base Carpet before its extensions.
+    const baseCarpet = sets.carpet!.modrinth[0]!;
+    if (!modSet?.modrinth.includes(baseCarpet)) {
+      modSet = { ...modSet, modrinth: [...(modSet?.modrinth ?? []), baseCarpet] };
+    }
   }
   const version = values.client ?? mc;
   const port = Number(values.port);
