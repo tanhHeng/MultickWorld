@@ -35,6 +35,12 @@ abstract class EntityIdCounterHUDLoggerMixin {
         var child = ChildServer.current();
         return child == null ? main : child;
     }
+
+    @ModifyExpressionValue(method = "lambda$onEntityIdCounterAdded$0", at = @At(value = "INVOKE",
+            target = "Lcarpettisaddition/utils/GameUtils;isOnServerThread()Z"))
+    private boolean multickworld$serverThread(boolean main) {
+        return main || ChildServer.current() != null;
+    }
 }
 
 @Mixin(value = AbstractLogger.class, remap = false)
