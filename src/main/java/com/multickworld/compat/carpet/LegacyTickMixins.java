@@ -1,6 +1,6 @@
 package com.multickworld.compat.carpet;
 
-//? if <1.20 {
+//? if >=1.18 && <1.20 {
 /*import carpet.CarpetServer;
 import carpet.commands.TickCommand;
 import carpet.helpers.EntityPlayerActionPack;
@@ -46,12 +46,12 @@ abstract class VanillaTickFieldsMixin {}
 abstract class BlockEntityTickFieldsMixin {}
 
 *///?}
-//? if <1.19 {
+//? if >=1.18 && <1.19 {
 /*@Mixin(value = {TickCommand.class, HUDController.class, carpet.script.CarpetEventServer.class}, remap = false)
-*///?} else if <1.20 {
+*///?} else if >=1.19 && <1.20 {
 /*@Mixin(value = {TickCommand.class, HUDController.class, carpet.script.external.Carpet.class}, remap = false)
 *///?}
-//? if <1.20 {
+//? if >=1.18 && <1.20 {
 /*abstract class CarpetTickFieldsMixin {}
 
 @Mixin(value = EntityPlayerActionPack.class, remap = false)

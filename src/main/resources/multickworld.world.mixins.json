@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "com.multickworld.world.mixin",
   "compatibilityLevel": "JAVA_${java_version}",
-  "mixins": ["MinecraftServerMixin", "ReloadableServerResourcesAccessor", "WorldLoaderMixin"],
+  "mixins": ["MinecraftServerMixin", ${worldResources}],
   "injectors": {
     "defaultRequire": 1
   }

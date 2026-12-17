@@ -11,19 +11,27 @@ import carpettisaddition.logging.loggers.lightqueue.LightQueueHUDLogger;
 import carpettisaddition.logging.loggers.microtiming.MicroTimingLoggerManager;
 import carpettisaddition.logging.loggers.microtiming.marker.MicroTimingMarkerManager;
 import carpettisaddition.logging.loggers.microtiming.utils.MicroTimingUtil;
+//? if >=1.18 {
 import carpettisaddition.logging.loggers.mobcapsLocal.MobcapsLocalLogger;
+//?}
 import carpettisaddition.logging.loggers.tickwarp.DefaultTickWarpInfo;
 import carpettisaddition.utils.GameUtils;
+//? if >=1.18 {
 import carpettisaddition.utils.compat.DimensionWrapper;
+//?}
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.multickworld.world.ChildServer;
+//? if >=1.18 {
 import java.util.HashMap;
+//?}
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+//? if >=1.18 {
 import net.minecraft.world.level.LocalMobCapCalculator;
+//?}
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -142,6 +150,7 @@ abstract class MicroTimingUtilMixin {
     }
 }
 
+//? if >=1.18 {
 @Mixin(value = MobcapsLocalLogger.class, remap = false)
 abstract class MobcapsLocalLoggerMixin {
     @Unique private static final ThreadLocal<Map<DimensionWrapper, LocalMobCapCalculator>> multickworld$cappers =
@@ -170,6 +179,7 @@ abstract class MobcapsLocalOptionsMixin {
         return child == null ? main : child;
     }
 }
+//?}
 
 @Mixin(value = DefaultTickWarpInfo.class, remap = false)
 abstract class TickWarpInfoMixin {

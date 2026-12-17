@@ -23,7 +23,11 @@ final class LastWorlds {
         try {
             Files.createDirectories(path.getParent());
             try (var reader = Files.newBufferedReader(path)) {
+                //? if >=1.18 {
                 var json = JsonParser.parseReader(reader).getAsJsonObject();
+                //?} else {
+                /*var json = new JsonParser().parse(reader).getAsJsonObject();
+                *///?}
                 for (var entry : json.entrySet()) {
                     var value = entry.getValue();
                     if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) continue;

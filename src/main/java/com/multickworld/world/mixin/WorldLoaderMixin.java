@@ -1,5 +1,6 @@
 package com.multickworld.world.mixin;
 
+//? if >=1.18 {
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.Share;
@@ -111,3 +112,4 @@ abstract class WorldLoaderMixin {
         return CompletableFuture.failedFuture(failure);
     }
 }
+//?}

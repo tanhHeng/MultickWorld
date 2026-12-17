@@ -12,8 +12,17 @@ import net.fabricmc.fabric.api.resource.v1.DataResourceStore;
 import net.fabricmc.fabric.impl.resource.FabricDataResourceStoreHolder;
 //?} else {
 /*import com.mojang.authlib.GameProfile;
-import com.multickworld.world.mixin.ReloadableServerResourcesAccessor;
 import net.minecraft.core.RegistryAccess;
+*///?}
+//? if <1.18 {
+/*import com.google.common.collect.MapMaker;
+import java.util.Collections;
+import java.util.Set;
+import net.minecraft.resources.RegistryReadOps;
+import net.minecraft.resources.RegistryWriteOps;
+import net.minecraft.server.ServerResources;
+*///?} else if <1.21.2 {
+/*import com.multickworld.world.mixin.ReloadableServerResourcesAccessor;
 import net.minecraft.server.ReloadableServerResources;
 *///?}
 import net.minecraft.CrashReport;
@@ -30,12 +39,16 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.world.level.levelgen.WorldGenSettings;
 *///?}
 import net.minecraft.nbt.NbtOps;
+//? if >=1.18 {
 import net.minecraft.resources.RegistryOps;
+//?}
 import net.minecraft.server.MinecraftServer;
 //? if >=1.19 {
 import net.minecraft.server.WorldLoader;
 //?}
+//? if >=1.18 {
 import net.minecraft.server.WorldStem;
+//?}
 import net.minecraft.server.level.ServerLevel;
 //? if >=1.21.2 {
 import net.minecraft.server.level.progress.LoggingLevelLoadListener;
@@ -86,8 +99,14 @@ public final class ChildServer extends MinecraftServer {
     private Throwable startupFailure;
 
     private ChildServer(Thread thread, WorldName name, MinecraftServer main, LevelStorageAccess storage,
+            //? if >=1.18 {
             PackRepository packs, WorldStem stem, boolean create, Consumer<ChildServer> ready) {
         super(thread, storage, packs, stem, Proxy.NO_PROXY, main.getFixerUpper(),
+            //?} else {
+            /*PackRepository packs, RegistryAccess.RegistryHolder registries, WorldData data, ServerResources resources,
+            boolean create, Consumer<ChildServer> ready) {
+        super(thread, registries, storage, data, packs, Proxy.NO_PROXY, main.getFixerUpper(), resources,
+                *///?}
                 //? if >=1.19 {
                 main.services,
                 //?} else {
@@ -109,6 +128,8 @@ public final class ChildServer extends MinecraftServer {
         setPlayerList(new PlayerList(this, registries(), playerDataStorage, notificationManager()) {
         //?} else if >=1.19 {
         /*setPlayerList(new PlayerList(this, registries(), playerDataStorage, main.getMaxPlayers()) {
+        *///?} else if <1.18 {
+        /*setPlayerList(new PlayerList(this, registries, playerDataStorage, main.getMaxPlayers()) {
         *///?} else {
         /*setPlayerList(new PlayerList(this, registryAccess(), playerDataStorage, main.getMaxPlayers()) {
         *///?}
@@ -128,11 +149,15 @@ public final class ChildServer extends MinecraftServer {
             *///?}
             @Override public int getMaxPlayers() { return admin.getMaxPlayers(); }
             @Override public int getViewDistance() { return admin.getViewDistance(); }
+            //? if >=1.18 {
             @Override public int getSimulationDistance() { return admin.getSimulationDistance(); }
+            //?}
         });
         //? if <1.21.2 {
         /*getPlayerList().setViewDistance(admin.getViewDistance());
-        getPlayerList().setSimulationDistance(admin.getSimulationDistance());
+        *///?}
+        //? if >=1.18 && <1.21.2 {
+        /*getPlayerList().setSimulationDistance(admin.getSimulationDistance());
         *///?}
         setMotd(name.value());
     }
@@ -143,6 +168,15 @@ public final class ChildServer extends MinecraftServer {
     //? if <1.19 {
     /*private static <T> T requireComplete(DataResult<T> result) {
         return result.result().orElseThrow(() -> new IllegalStateException(result.error().orElseThrow().message()));
+    }
+    *///?}
+
+    //? if <1.18 {
+    /*// Tag reload runs on background threads. Weak keys compare by identity and do not retain closed worlds.
+    private static final Set<RegistryAccess> CHILD_REGISTRIES = Collections.newSetFromMap(new MapMaker().weakKeys().makeMap());
+
+    public static boolean ownsRegistries(RegistryAccess registries) {
+        return CHILD_REGISTRIES.contains(registries);
     }
     *///?}
 
@@ -158,7 +192,15 @@ public final class ChildServer extends MinecraftServer {
             //? if <1.19 {
             /*var packs = new PackRepository(PackType.SERVER_DATA,
                     (sink, constructor) -> main.getPackRepository().getSelectedPacks().forEach(sink));
-            var init = new WorldStem.InitConfig(packs, Commands.CommandSelection.DEDICATED, main.getFunctionCompilationLevel(), false);
+            *///?}
+            //? if <1.18 {
+            /*var configuration = configurePackRepository(packs, main.getWorldData().getDataPackConfig(), false);
+            var registries = RegistryAccess.builtin();
+            CHILD_REGISTRIES.add(registries);
+            var resources = ServerResources.loadResources(packs.openAllSelected(), registries, Commands.CommandSelection.DEDICATED,
+                    main.getFunctionCompilationLevel(), Util.backgroundExecutor(), Runnable::run).join();
+            *///?} else if <1.19 {
+            /*var init = new WorldStem.InitConfig(packs, Commands.CommandSelection.DEDICATED, main.getFunctionCompilationLevel(), false);
             WorldStem.WorldDataSupplier supplier;
             if (create) {
                 // Reseed before decoding so the public End biome source constructor runs Fabric's initializer.
@@ -252,15 +294,39 @@ public final class ChildServer extends MinecraftServer {
                     WorldLoader.load(init, supplier, WorldStem::new, Util.backgroundExecutor(), executor)).join();
             //?}
             try {
-                //? if <1.19 {
+                //? if <1.18 {
+                /*var ops = RegistryReadOps.createAndLoad(NbtOps.INSTANCE, resources.getResourceManager(), registries);
+                WorldData data;
+                if (create) {
+                    long selected = seed.orElseGet(() -> ThreadLocalRandom.current().nextLong());
+                    var generation = main.getWorldData().worldGenSettings().withSeed(false, OptionalLong.of(selected));
+                    var encoded = requireComplete(WorldGenSettings.CODEC.encodeStart(
+                            RegistryWriteOps.create(NbtOps.INSTANCE, main.registryAccess()), generation));
+                    var parsed = WorldGenSettings.CODEC.parse(ops, encoded);
+                    var settings = new LevelSettings(name.value(), main.getDefaultGameType(), main.isHardcore(),
+                            main.getWorldData().getDifficulty(), false, new GameRules(), configuration);
+                    data = new PrimaryLevelData(settings, requireComplete(parsed), parsed.lifecycle());
+                } else {
+                    data = storage.getDataTag(ops, configuration);
+                    if (data == null) throw new IllegalStateException("Could not read level.dat");
+                }
+                *///?} else if <1.19 {
                 /*bindOwnedTags(stem.dataPackResources(), stem.registryAccess());
                 *///?}
                 return spin(thread -> {
                     thread.setName("World " + name);
+                    //? if >=1.18 {
                     return new ChildServer(thread, name, main, storage, packs, stem, create, ready);
+                    //?} else {
+                    /*return new ChildServer(thread, name, main, storage, packs, registries, data, resources, create, ready);
+                    *///?}
                 });
             } catch (Throwable failure) {
+                //? if >=1.18 {
                 try (stem) { throw failure; }
+                //?} else {
+                /*try (resources) { throw failure; }
+                *///?}
             }
         } catch (Throwable failure) {
             try (storage) { throw failure; }
@@ -342,18 +408,18 @@ public final class ChildServer extends MinecraftServer {
     public <T> T getOrThrow(DataResourceStore.Key<T> key) {
         return ((FabricDataResourceStoreHolder) resources.managers()).fabric$getDataResourceStore().getOrThrow(key);
     }
-    //?} else {
+    //?} else if >=1.18 {
     /*/^* Children never bind static-registry tags or refresh global caches (D28). ^/
     public static void bindOwnedTags(ReloadableServerResources resources, RegistryAccess registries) {
         var tags = ((ReloadableServerResourcesAccessor) resources).multickworld$tagManager();
         for (var result : tags.getResult()) {
             *///?}
-            //? if <1.19 {
+            //? if >=1.18 && <1.19 {
             /*if (!Registry.REGISTRY.containsKey(result.key().location())) {
-            *///?} else if <1.21.2 {
+            *///?} else if >=1.19 && <1.21.2 {
             /*if (!net.minecraft.core.registries.BuiltInRegistries.REGISTRY.containsKey(result.key().location())) {
             *///?}
-            //? if <1.21.2 {
+            //? if >=1.18 && <1.21.2 {
                 /*ReloadableServerResourcesAccessor.multickworld$bindTags(registries, result);
             }
         }
@@ -399,5 +465,8 @@ public final class ChildServer extends MinecraftServer {
     @Override public boolean isTickTimeLoggingEnabled() { return false; }
     @Override protected SampleLogger getTickTimeLogger() { throw new UnsupportedOperationException("Child has no tick sample subscribers"); }
     //?}
+    //? if <1.18 {
+    /*@Override public Optional<String> getModdedStatus() { return main.getModdedStatus(); }
+    *///?}
     @Override public SystemReport fillServerSystemReport(SystemReport report) { return report; }
 }

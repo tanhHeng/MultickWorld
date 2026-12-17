@@ -1,5 +1,6 @@
 package com.multickworld.world.mixin;
 
+//? if >=1.18 {
 //? if >=1.21.2 {
 import java.util.List;
 import net.minecraft.core.Registry;
@@ -27,3 +28,4 @@ public interface ReloadableServerResourcesAccessor {
     }
     *///?}
 }
+//?}

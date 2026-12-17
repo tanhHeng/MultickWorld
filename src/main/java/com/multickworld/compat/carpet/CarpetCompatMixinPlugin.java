@@ -19,25 +19,28 @@ public final class CarpetCompatMixinPlugin implements IMixinConfigPlugin {
         if (!FabricLoader.getInstance().isModLoaded("carpet")) return List.of();
         var mixins = new ArrayList<String>();
         mixins.add("ServerGamePacketListenerMixin");
-        //? if <1.20 {
+        //? if >=1.18 && <1.20 {
         /*mixins.addAll(List.of("VanillaTickFieldsMixin", "BlockEntityTickFieldsMixin", "CarpetTickFieldsMixin",
                 "LegacyTickFieldsMixin",
                 *///?}
                 //? if >=1.19 && <1.20 {
                 /*"TickSyncedBorderMixin",
                 *///?}
-                //? if <1.20 {
+                //? if >=1.18 && <1.20 {
                 /*"ServerNetworkHandlerMixin", "TickDataMixin",
                 "TickSnapshotMixin"));
-        *///?} else if <1.20.2 {
+        *///?} else if >=1.20 && <1.20.2 {
         /*mixins.addAll(List.of("TickSpeedMixin", "TickSyncedBorderMixin", "ServerTickRateManagerMixin",
                 "ServerNetworkHandlerMixin", "TickDataMixin"));
         *///?}
         if (FabricLoader.getInstance().isModLoaded("carpet-tis-addition")) {
             mixins.add("TISChildTickMixin");
+            //? if >=1.18 {
+            mixins.add("MobcapsLocalLoggerMixin");
             // The anonymous logger has a string target rather than a class literal.
             mixins.add("MobcapsLocalOptionsMixin");
-            //? if <1.20 {
+            //?}
+            //? if >=1.18 && <1.20 {
             /*mixins.add("ActionPackTickFieldsMixin");
             mixins.add("TickWarpHistoryMixin");
             *///?}
@@ -52,7 +55,7 @@ public final class CarpetCompatMixinPlugin implements IMixinConfigPlugin {
                     || FabricLoader.getInstance().isModLoaded("carpet-tis-addition"));
     }
 
-    //? if <1.20 {
+    //? if >=1.18 && <1.20 {
     /*private static final String TICK = "carpet/helpers/TickSpeed";
     private static final String STATE = "com/multickworld/compat/CarpetTickState";
 

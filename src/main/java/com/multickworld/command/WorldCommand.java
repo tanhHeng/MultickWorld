@@ -157,7 +157,11 @@ public final class WorldCommand {
      * {@link WorldManager} futures fail only with {@link WorldException}, whose message is player-facing.
      */
     private static <T> void reply(CommandSourceStack source, CompletableFuture<T> result, Consumer<T> onSuccess) {
+        //? if >=1.18 {
         result.whenComplete((value, failure) -> source.getServer().executeIfPossible(() -> {
+        //?} else {
+        /*result.whenComplete((value, failure) -> WorldManager.executeIfPossible(source.getServer(), () -> {
+        *///?}
             if (failure == null) {
                 onSuccess.accept(value);
             } else {

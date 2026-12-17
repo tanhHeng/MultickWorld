@@ -58,6 +58,14 @@ public final class WorldManager {
         root = main.getWorldPath(LevelResource.ROOT).resolve("worlds");
     }
 
+    //? if <1.18 {
+    /*// MinecraftServer.execute runs inline on the caller once the server has stopped.
+    public static void executeIfPossible(MinecraftServer server, Runnable task) {
+        if (server.isStopped()) throw new java.util.concurrent.RejectedExecutionException("Server already shutting down");
+        server.execute(task);
+    }
+    *///?}
+
     /** Registers the Fabric lifecycle hooks; called once from the mod initializer. */
     public static void install() {
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
@@ -247,7 +255,11 @@ public final class WorldManager {
     }
 
     private void tickChild(ChildServer child) {
+        //? if >=1.18 {
         boolean empty = child.getPlayerCount() == 0 && child.getConnection().getConnections().isEmpty();
+        //?} else {
+        /*boolean empty = child.getPlayerCount() == 0 && child.getConnection().connections.isEmpty();
+        *///?}
         synchronized (this) {
             Run run = runs.get(child.worldName());
             if (run == null || run.child != child) return;

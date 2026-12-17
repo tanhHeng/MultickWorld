@@ -85,7 +85,11 @@ public final class GlobalTab {
         for (MinecraftServer world : worlds.running()) {
             if (!world.isRunning() || !PENDING.add(world)) continue;
             try {
+                //? if >=1.18 {
                 world.executeIfPossible(() -> {
+                //?} else {
+                /*WorldManager.executeIfPossible(world, () -> {
+                *///?}
                     // Changes after this point can queue another pass while this pass is running.
                     PENDING.remove(world);
                     if (world.isSameThread() && world.isRunning()) reconcile(world);

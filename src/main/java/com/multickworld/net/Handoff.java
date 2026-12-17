@@ -116,7 +116,11 @@ public final class Handoff {
         synchronized (QUEUED) { claims = QUEUED.remove(listener.getServer()); }
         if (claims != null) for (Claim claim : claims) claim.rejected().run();
 
+        //? if >=1.18 {
         var connections = listener.getConnections();
+        //?} else {
+        /*var connections = listener.connections;
+        *///?}
         synchronized (connections) {
             var iterator = connections.iterator();
             while (iterator.hasNext()) {
@@ -151,7 +155,11 @@ public final class Handoff {
                 return;
             }
             try {
+                //? if >=1.18 {
                 server.executeIfPossible(this);
+                //?} else {
+                /*WorldManager.executeIfPossible(server, this);
+                *///?}
             } catch (RejectedExecutionException stopping) {
                 if (take()) rejected.run();
             }
@@ -242,7 +250,11 @@ public final class Handoff {
                 *///?} else if <1.20.2 {
                 /*if (message != null) player.sendSystemMessage(message);
                 *///?}
-                //? if <1.20.2 {
+                //? if <1.18 {
+                /*server.getConnection().connections.add(connection);
+            } catch (Exception invalidData) {
+                com.multickworld.MultickWorld.LOGGER.error("Couldn't place player in world", invalidData);
+                *///?} else if <1.20.2 {
                 /*server.getConnection().getConnections().add(connection);
             } catch (Exception invalidData) {
                 com.mojang.logging.LogUtils.getLogger().error("Couldn't place player in world", invalidData);

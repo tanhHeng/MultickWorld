@@ -45,11 +45,18 @@ abstract class PlayerListMixin {
         listener.send(packet);
         if (!Presence.transferring(listener.connection)) return;
         var login = (ClientboundLoginPacket) packet;
-        listener.send(new ClientboundRespawnPacket(login.dimensionType(), login.dimension(), login.seed(),
+        *///?}
+        //? if <1.18 {
+        /*listener.send(new ClientboundRespawnPacket(login.getDimensionType(), login.getDimension(), login.getSeed(),
+                login.getGameType(), login.getPreviousGameType(), login.isDebug(), login.isFlat(), false));
+        *///?} else if <1.20.2 {
+        /*listener.send(new ClientboundRespawnPacket(login.dimensionType(), login.dimension(), login.seed(),
                 *///?}
-                //? if <1.19 {
+                //? if >=1.18 && <1.19 {
                 /*login.gameType(), login.previousGameType(), login.isDebug(), login.isFlat(), false));
-        // The 1.18 client copies the previous player's metadata even when keepAllPlayerData is false.
+                *///?}
+        //? if <1.19 {
+        /*// These clients copy the previous player's metadata even when keepAllPlayerData is false.
         var player = listener.player;
         listener.send(new net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket(
                 player.getId(), player.getEntityData(), true));

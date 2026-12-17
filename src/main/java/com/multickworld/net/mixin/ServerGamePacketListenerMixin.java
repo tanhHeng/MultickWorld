@@ -195,7 +195,11 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
         /*for (var id : multickworld$bosses) connection.send(ClientboundBossEventPacket.createRemovePacket(id));
         multickworld$detached = true;
         *///?}
+        //? if >=1.18 {
         server.getConnection().getConnections().remove(connection);
+        //?} else {
+        /*server.getConnection().connections.remove(connection);
+        *///?}
         try {
             //? if >=1.20.2 {
             Handoff.claimAfterMove(destination, connection, cookie);

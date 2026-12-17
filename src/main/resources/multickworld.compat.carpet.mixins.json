@@ -23,7 +23,6 @@
     "MicroTimingLoggerManagerMixin",
     "MicroTimingMarkerManagerMixin",
     "MicroTimingUtilMixin",
-    "MobcapsLocalLoggerMixin",
     "PlayerCommandMixin",
     "PlayerListMixin",
     "ScriptCommandMixin",
