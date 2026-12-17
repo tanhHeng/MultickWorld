@@ -17,6 +17,7 @@ import net.minecraft.core.RegistryAccess;
 //? if <1.18 {
 /*import com.google.common.collect.MapMaker;
 import java.lang.ref.WeakReference;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentMap;
 import net.minecraft.tags.TagContainer;
 import net.minecraft.resources.RegistryReadOps;
@@ -207,8 +208,17 @@ public final class ChildServer extends MinecraftServer {
             /*var configuration = configurePackRepository(packs, main.getWorldData().getDataPackConfig(), false);
             var registries = RegistryAccess.builtin();
             rememberTags(registries, null);
-            var resources = ServerResources.loadResources(packs.openAllSelected(), registries, Commands.CommandSelection.DEDICATED,
-                    main.getFunctionCompilationLevel(), Util.backgroundExecutor(), Runnable::run).join();
+            var opened = packs.openAllSelected();
+            CompletableFuture<ServerResources> load;
+            try {
+                load = ServerResources.loadResources(opened, registries, Commands.CommandSelection.DEDICATED,
+                        main.getFunctionCompilationLevel(), Util.backgroundExecutor(), Runnable::run);
+            } catch (Throwable failure) {
+                // Vanilla installs its failure cleanup only after every listener has returned a future.
+                for (var pack : opened) pack.close();
+                throw failure;
+            }
+            var resources = load.join();
             *///?} else if <1.19 {
             /*var init = new WorldStem.InitConfig(packs, Commands.CommandSelection.DEDICATED, main.getFunctionCompilationLevel(), false);
             WorldStem.WorldDataSupplier supplier;
