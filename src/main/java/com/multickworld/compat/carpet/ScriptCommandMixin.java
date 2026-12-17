@@ -1,10 +1,11 @@
 package com.multickworld.compat.carpet;
 
-import carpet.script.CarpetScriptServer;
 //? if >=1.19 {
+import carpet.script.CarpetScriptServer;
 import carpet.script.ScriptCommand;
 //?} else {
 /*import carpet.commands.ScriptCommand;
+import carpet.script.CarpetScriptHost;
 import com.mojang.brigadier.Command;
 import net.minecraft.network.chat.TextComponent;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
@@ -32,15 +33,26 @@ abstract class ScriptCommandMixin {
         }
     }
     //?} else {
-    /*// Some commands (including stop and resume) access the global script server directly.
+    /*// Completion can create a per-player host and run its __on_start before any command executes.
+    @Inject(method = "getHost", at = @At("HEAD"))
+    private static void multickworld$guardHost(CommandContext<CommandSourceStack> context,
+            CallbackInfoReturnable<CarpetScriptHost> cir) throws CommandSyntaxException {
+        multickworld$requireMain(context);
+    }
+
+    private static void multickworld$requireMain(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        if (context.getSource().getServer() instanceof ChildServer) {
+            throw new SimpleCommandExceptionType(new TextComponent("Scarpet runs only in world main")).create();
+        }
+    }
+
+    // Some commands (including stop and resume) access the global script server directly.
     // Match both literal and required argument builders.
     @ModifyArg(method = "register", require = 25, at = @At(value = "INVOKE",
             target = "executes(Lcom/mojang/brigadier/Command;)Lcom/mojang/brigadier/builder/ArgumentBuilder;"))
     private static Command<CommandSourceStack> multickworld$guard(Command<CommandSourceStack> command) {
         return context -> {
-            if (context.getSource().getServer() instanceof ChildServer) {
-                throw new SimpleCommandExceptionType(new TextComponent("Scarpet runs only in world main")).create();
-            }
+            multickworld$requireMain(context);
             return command.run(context);
         };
     }
