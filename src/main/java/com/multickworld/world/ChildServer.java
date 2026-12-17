@@ -38,6 +38,7 @@ import com.mojang.serialization.DataResult;
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.core.Registry;
 import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.world.level.levelgen.WorldGenSettings;
 *///?}
 import net.minecraft.nbt.NbtOps;
@@ -201,8 +202,13 @@ public final class ChildServer extends MinecraftServer {
         //?}
         try {
             //? if <1.19 {
-            /*var packs = new PackRepository(PackType.SERVER_DATA,
-                    (sink, constructor) -> main.getPackRepository().getSelectedPacks().forEach(sink));
+            /*var packs = new PackRepository(PackType.SERVER_DATA, (sink, constructor) -> {
+                for (var pack : main.getPackRepository().getSelectedPacks()) {
+                    // Vanilla reuses one resource pack per source. Fabric closes its Minecraft jar on reload.
+                    if (ServerPacksSource.VANILLA_ID.equals(pack.getId())) new ServerPacksSource().loadPacks(sink, constructor);
+                    else sink.accept(pack);
+                }
+            });
             *///?}
             //? if <1.18 {
             /*var configuration = configurePackRepository(packs, main.getWorldData().getDataPackConfig(), false);
