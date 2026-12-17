@@ -14,7 +14,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = ServerNetworkHandler.class, remap = false)
 abstract class CarpetPlayersMixin {
+    //? if >=1.19 {
     @Shadow @Final @Mutable private static Set<ServerPlayer> validCarpetPlayers;
+    //?} else {
+    /*@Shadow private static Set<ServerPlayer> validCarpetPlayers;
+    *///?}
 
     // Child shape broadcasts test membership while main processes logins and disconnects.
     @Inject(method = "<clinit>", at = @At(value = "FIELD", shift = At.Shift.AFTER,

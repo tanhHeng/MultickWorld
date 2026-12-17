@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.loader.api.FabricLoader;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
-//? if <1.20 {
+//? if >=1.19 && <1.20 {
 /*import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
@@ -19,11 +19,11 @@ public final class CarpetCompatMixinPlugin implements IMixinConfigPlugin {
         if (!FabricLoader.getInstance().isModLoaded("carpet")) return List.of();
         var mixins = new ArrayList<String>();
         mixins.add("ServerGamePacketListenerMixin");
-        //? if <1.20 {
+        //? if >=1.19 && <1.20 {
         /*mixins.addAll(List.of("VanillaTickFieldsMixin", "BlockEntityTickFieldsMixin", "CarpetTickFieldsMixin",
                 "LegacyTickFieldsMixin", "TickSyncedBorderMixin", "ServerNetworkHandlerMixin", "TickDataMixin",
                 "TickSnapshotMixin"));
-        *///?} else if <1.20.2 {
+        *///?} else if >=1.20 && <1.20.2 {
         /*mixins.addAll(List.of("TickSpeedMixin", "TickSyncedBorderMixin", "ServerTickRateManagerMixin",
                 "ServerNetworkHandlerMixin", "TickDataMixin"));
         *///?}
@@ -31,7 +31,7 @@ public final class CarpetCompatMixinPlugin implements IMixinConfigPlugin {
             mixins.add("TISChildTickMixin");
             // The anonymous logger has a string target rather than a class literal.
             mixins.add("MobcapsLocalOptionsMixin");
-            //? if <1.20 {
+            //? if >=1.19 && <1.20 {
             /*mixins.add("ActionPackTickFieldsMixin");
             mixins.add("TickWarpHistoryMixin");
             *///?}
@@ -46,7 +46,7 @@ public final class CarpetCompatMixinPlugin implements IMixinConfigPlugin {
                     || FabricLoader.getInstance().isModLoaded("carpet-tis-addition"));
     }
 
-    //? if <1.20 {
+    //? if >=1.19 && <1.20 {
     /*private static final String TICK = "carpet/helpers/TickSpeed";
     private static final String STATE = "com/multickworld/compat/CarpetTickState";
 

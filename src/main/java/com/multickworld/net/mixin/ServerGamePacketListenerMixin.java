@@ -16,13 +16,18 @@ import net.minecraft.network.protocol.game.ServerboundConfigurationAcknowledgedP
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundBossEventPacket;
 import net.minecraft.network.protocol.game.ClientboundClearTitlesPacket;
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
+*///?}
+//? if <1.19 {
+/*import net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket;
+*///?} else if <1.20.2 {
+/*import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
-import net.minecraft.world.BossEvent;
+*///?}
+//? if <1.20.2 {
+/*import net.minecraft.world.BossEvent;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 *///?}
@@ -68,12 +73,38 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
 
     @Override public void remove(UUID id) { multickworld$bosses.remove(id); }
 
-    @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketSendListener;)V",
+    *///?}
+    //? if <1.19 {
+    /*@Inject(method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/util/concurrent/GenericFutureListener;)V",
             at = @At("HEAD"), cancellable = true)
-    private void multickworld$track(Packet<?> packet, PacketSendListener listener, CallbackInfo ci) {
-        if (multickworld$detached) ci.cancel();
+    private void multickworld$track(Packet<?> packet, io.netty.util.concurrent.GenericFutureListener<?> listener, CallbackInfo ci) {
+    *///?} else if <1.20.2 {
+    /*@Inject(method = "send(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketSendListener;)V",
+            at = @At("HEAD"), cancellable = true)
+    private void multickworld$track(Packet<?> packet, net.minecraft.network.PacketSendListener listener, CallbackInfo ci) {
+    *///?}
+    //? if <1.20.2 {
+        /*if (multickworld$detached) ci.cancel();
         else if (packet instanceof ClientboundBossEventPacket boss) boss.dispatch(this);
-        else if (packet instanceof ClientboundPlayerInfoRemovePacket removed) multickworld$tab.removeAll(removed.profileIds());
+        *///?}
+        //? if <1.19 {
+        /*else if (packet instanceof ClientboundPlayerInfoPacket info) {
+            if (info.getAction() == ClientboundPlayerInfoPacket.Action.ADD_PLAYER) {
+                for (var entry : info.getEntries()) multickworld$tab.add(entry.getProfile().getId());
+            } else if (info.getAction() == ClientboundPlayerInfoPacket.Action.REMOVE_PLAYER) {
+                for (var entry : info.getEntries()) multickworld$tab.remove(entry.getProfile().getId());
+            }
+        }
+    }
+
+    @Override public boolean multickworld$moving() { return multickworld$destination != null; }
+
+    @Inject(method = "method_31284", at = @At("HEAD"), cancellable = true)
+    private void multickworld$discardFilteredText(CallbackInfo ci) {
+        if (multickworld$moving()) ci.cancel();
+    }
+        *///?} else if <1.20.2 {
+        /*else if (packet instanceof ClientboundPlayerInfoRemovePacket removed) multickworld$tab.removeAll(removed.profileIds());
         else if (packet instanceof ClientboundPlayerInfoUpdatePacket update
                 && update.actions().contains(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER)) {
             for (var entry : update.entries()) multickworld$tab.add(entry.profileId());
@@ -84,8 +115,9 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
     private void multickworld$stopDispatch(CallbackInfoReturnable<Boolean> result) {
         if (multickworld$destination != null) result.setReturnValue(false);
     }
-
-    @Inject(method = "disconnect", at = @At("HEAD"), cancellable = true)
+        *///?}
+        //? if <1.20.2 {
+    /*@Inject(method = "disconnect", at = @At("HEAD"), cancellable = true)
     private void multickworld$ignoreOldDisconnect(Component reason, CallbackInfo ci) {
         if (multickworld$detached) ci.cancel();
     }
@@ -153,21 +185,37 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
         //?} else {
         /*if (player.containerMenu != player.inventoryMenu) player.closeContainer();
         connection.send(new ClientboundClearTitlesPacket(true));
-        connection.send(new ClientboundPlayerInfoRemovePacket(List.copyOf(multickworld$tab)));
-        for (var id : multickworld$bosses) connection.send(ClientboundBossEventPacket.createRemovePacket(id));
+        *///?}
+        //? if <1.19 {
+        /*connection.send(com.multickworld.social.GlobalTab.remove(multickworld$tab));
+        *///?} else if <1.20.2 {
+        /*connection.send(new ClientboundPlayerInfoRemovePacket(List.copyOf(multickworld$tab)));
+        *///?}
+        //? if <1.20.2 {
+        /*for (var id : multickworld$bosses) connection.send(ClientboundBossEventPacket.createRemovePacket(id));
         multickworld$detached = true;
         *///?}
         server.getConnection().getConnections().remove(connection);
         try {
             //? if >=1.20.2 {
             Handoff.claimAfterMove(destination, connection, cookie);
-            //?} else {
+            //?} else if <1.19 {
+            /*onDisconnect(new net.minecraft.network.chat.TranslatableComponent("disconnect.transfer"));
+            *///?} else {
             /*onDisconnect(Component.translatable("disconnect.transfer"));
-            Presence.moving(connection);
+            *///?}
+            //? if <1.20.2 {
+            /*Presence.moving(connection);
             Handoff.claimAfterMove(destination, connection, player.getGameProfile());
         } catch (RuntimeException failure) {
-            connection.disconnect(Component.translatable("multiplayer.disconnect.invalid_player_data"));
-            Presence.disconnected(connection, server);
+            *///?}
+            //? if <1.19 {
+            /*connection.disconnect(new net.minecraft.network.chat.TranslatableComponent("multiplayer.disconnect.invalid_player_data"));
+            *///?} else if <1.20.2 {
+            /*connection.disconnect(Component.translatable("multiplayer.disconnect.invalid_player_data"));
+            *///?}
+            //? if <1.20.2 {
+            /*Presence.disconnected(connection, server);
             throw failure;
             *///?}
         } finally {
@@ -191,7 +239,11 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
 
     @Unique
     private void multickworld$timeout() {
+        //? if >=1.19 {
         connection.disconnect(Component.translatable("disconnect.timeout"));
+        //?} else {
+        /*connection.disconnect(new net.minecraft.network.chat.TranslatableComponent("disconnect.timeout"));
+        *///?}
     }
 
     //? if >=1.20.2 {
@@ -199,8 +251,13 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
     //?} else {
     /*@Redirect(method = "onDisconnect", at = @At(value = "INVOKE",
     *///?}
+            //? if >=1.19 {
             target = "Lnet/minecraft/server/players/PlayerList;broadcastSystemMessage(Lnet/minecraft/network/chat/Component;Z)V"))
     private void multickworld$captureLeave(PlayerList list, Component message, boolean overlay) {
+            //?} else {
+            /*target = "Lnet/minecraft/server/players/PlayerList;broadcastMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/ChatType;Ljava/util/UUID;)V"))
+    private void multickworld$captureLeave(PlayerList list, Component message, net.minecraft.network.chat.ChatType type, java.util.UUID sender) {
+            *///?}
         Presence.rememberLeave(connection, message);
     }
 
@@ -229,6 +286,7 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
         if (multickworld$moved != null) multickworld$moved.complete(null);
     }
 
+    //? if >=1.19 {
     //? if >=1.20.5 {
     @ModifyArg(method = "tryHandleChat", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/MinecraftServer;execute(Ljava/lang/Runnable;)V"))
@@ -241,4 +299,5 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
             if (multickworld$destination == null) task.run();
         };
     }
+    //?}
 }

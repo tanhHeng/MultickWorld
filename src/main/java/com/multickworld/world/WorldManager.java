@@ -265,7 +265,11 @@ public final class WorldManager {
             var listener = players.get(i).connection;
             if (listener.connection instanceof Presence.FakeConnection) {
                 // Carpet queues the fake's disconnect on this server before real players detach.
+                //? if >=1.19 {
                 listener.disconnect(Component.translatable("multiplayer.disconnect.duplicate_login"));
+                //?} else {
+                /*listener.disconnect(new net.minecraft.network.chat.TranslatableComponent("multiplayer.disconnect.duplicate_login"));
+                *///?}
             }
         }
     }

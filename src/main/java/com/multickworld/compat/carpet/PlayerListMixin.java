@@ -46,7 +46,11 @@ abstract class PlayerListMixin {
             CommonListenerCookie cookie,
             //?}
             CallbackInfo ci, @Share("returning") LocalBooleanRef returning) {
+        //? if >=1.19 {
         if (returning.get()) HUDController.clearPlayer(player);
+        //?} else {
+        /*if (returning.get()) HUDController.clear_player(player);
+        *///?}
     }
 
     // A shadow may already own this UUID when the original socket finishes disconnecting.

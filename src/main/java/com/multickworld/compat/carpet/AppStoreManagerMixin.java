@@ -20,7 +20,11 @@ abstract class AppStoreManagerMixin {
             throws CommandSyntaxException {
         if (source.getServer() instanceof ChildServer) {
             // The target does not declare this exception, but Brigadier's dispatcher catches it.
+            //? if >=1.19 {
             throw new SimpleCommandExceptionType(Component.literal("Scarpet runs only in world main")).create();
+            //?} else {
+            /*throw new SimpleCommandExceptionType(new net.minecraft.network.chat.TextComponent("Scarpet runs only in world main")).create();
+            *///?}
         }
     }
 }

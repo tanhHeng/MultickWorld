@@ -1,6 +1,6 @@
 package com.multickworld.compat.carpet;
 
-//? if <1.20 {
+//? if >=1.19 && <1.20 {
 /*import carpet.CarpetServer;
 import carpet.commands.TickCommand;
 import carpet.helpers.EntityPlayerActionPack;

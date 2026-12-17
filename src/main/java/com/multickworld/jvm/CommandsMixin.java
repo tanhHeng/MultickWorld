@@ -23,14 +23,23 @@ abstract class CommandsMixin {
     @Inject(method = "performCommand", at = @At("HEAD"), cancellable = true)
     //? if >=1.20.2 {
     private void multickworld$routeAdmin(ParseResults<CommandSourceStack> parsed, String input, CallbackInfo ci) {
-    //?} else {
+    //?} else if >=1.19 {
     /*private void multickworld$routeAdmin(ParseResults<CommandSourceStack> parsed, String input, CallbackInfoReturnable<Integer> ci) {
+    *///?} else {
+    /*private void multickworld$routeAdmin(CommandSourceStack source, String input, CallbackInfoReturnable<Integer> ci) {
     *///?}
+        //? if >=1.19 {
         CommandSourceStack source = parsed.getContext().getSource();
+        //?}
         if (!(source.getServer() instanceof ChildServer child)) return;
 
         int space = input.indexOf(' ');
+        //? if >=1.19 {
         String root = space < 0 ? input : input.substring(0, space);
+        //?} else {
+        /*int start = input.startsWith("/") ? 1 : 0;
+        String root = input.substring(start, space < 0 ? input.length() : space);
+        *///?}
         switch (root) {
             case "op", "deop", "ban", "ban-ip", "pardon", "pardon-ip", "whitelist", "reload", "datapack", "stop" -> { }
             default -> { return; }
@@ -51,9 +60,17 @@ abstract class CommandsMixin {
             @Override public boolean acceptsSuccess() { return success; }
             @Override public boolean acceptsFailure() { return failure; }
             @Override public boolean shouldInformAdmins() { return informAdmins; }
+            //? if >=1.19 {
             @Override public void sendSystemMessage(Component message) {
+            //?} else {
+            /*@Override public void sendMessage(Component message, java.util.UUID sender) {
+            *///?}
                 child.execute(() -> {
+                    //? if >=1.19 {
                     if (child.isSameThread()) output.sendSystemMessage(message);
+                    //?} else {
+                    /*if (child.isSameThread()) output.sendMessage(message, sender);
+                    *///?}
                 });
             }
         };
@@ -80,7 +97,11 @@ abstract class CommandsMixin {
                 if (child.isSameThread()) source.onCommandComplete(context, ok, result);
             }));
             *///?}
+            //? if >=1.19 {
             main.getCommands().performPrefixedCommand(routed, input);
+            //?} else {
+            /*main.getCommands().performCommand(routed, input);
+            *///?}
         });
     }
 }

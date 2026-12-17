@@ -67,7 +67,11 @@ abstract class MinecraftServerMixin {
                 if (!child.isSameThread()) return;
                 for (var player : List.copyOf(child.getPlayerList().getPlayers())) {
                     if (!allowed.contains(player.getUUID())) {
+                        //? if >=1.19 {
                         player.connection.disconnect(Component.translatable("multiplayer.disconnect.not_whitelisted"));
+                        //?} else {
+                        /*player.connection.disconnect(new net.minecraft.network.chat.TranslatableComponent("multiplayer.disconnect.not_whitelisted"));
+                        *///?}
                     }
                 }
             });

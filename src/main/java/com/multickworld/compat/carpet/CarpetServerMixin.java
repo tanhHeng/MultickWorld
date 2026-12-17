@@ -3,7 +3,9 @@ package com.multickworld.compat.carpet;
 import carpet.CarpetServer;
 import carpet.logging.HUDController;
 import carpet.logging.LoggerRegistry;
+//? if >=1.19 {
 import carpet.script.external.Carpet;
+//?}
 import com.multickworld.world.ChildServer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -19,17 +21,19 @@ abstract class CarpetServerMixin {
     @Inject(method = "onServerLoaded", at = @At("HEAD"), cancellable = true, order = 900)
     private static void multickworld$skipChildLoad(MinecraftServer server, CallbackInfo ci) {
         if (!(server instanceof ChildServer)) return;
+        //? if >=1.19 {
         Carpet.MinecraftServer_addScriptServer(server, CarpetServer.scriptServer);
+        //?}
         ci.cancel();
     }
 
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private static void multickworld$tickChild(MinecraftServer server, CallbackInfo ci) {
         if (!(server instanceof ChildServer)) return;
-        //? if <1.20 {
+        //? if >=1.19 && <1.20 {
         /*carpet.helpers.TickSpeed.tick();
         carpet.CarpetSettings.impendingFillSkipUpdates.set(false);
-        *///?} else if <1.20.2 {
+        *///?} else if >=1.20 && <1.20.2 {
         /*((carpet.fakes.MinecraftServerInterface) server).getTickRateManager().tick();
         carpet.CarpetSettings.impendingFillSkipUpdates.set(false);
         *///?}
@@ -50,18 +54,26 @@ abstract class CarpetServerMixin {
         *///?} else {
         if (!(player.level().getServer() instanceof ChildServer)) return;
         //?}
+        //? if >=1.19 {
         HUDController.clearPlayer(player);
+        //?} else {
+        /*HUDController.clear_player(player);
+        *///?}
         LoggerRegistry.playerConnected(player);
         ci.cancel();
     }
 
-    //? if >=1.20.2 {
+    //? if >=1.20.2 || <1.19 {
     @Inject(method = "onPlayerLoggedOut", at = @At("HEAD"), cancellable = true)
     //?} else {
     /*@Inject(method = "onPlayerLoggedOut(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/chat/Component;)V",
             at = @At("HEAD"), cancellable = true)
     *///?}
+    //? if >=1.19 {
     private static void multickworld$leaveChild(ServerPlayer player, Component reason, CallbackInfo ci) {
+    //?} else {
+    /*private static void multickworld$leaveChild(ServerPlayer player, CallbackInfo ci) {
+    *///?}
         //? if <1.20 {
         /*if (!(player.server instanceof ChildServer child)) return;
         *///?} else {

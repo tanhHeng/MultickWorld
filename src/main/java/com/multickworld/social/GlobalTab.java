@@ -9,15 +9,22 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.RejectedExecutionException;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+//? if >=1.19 {
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action;
+//?} else {
+/*import com.mojang.authlib.GameProfile;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket.Action;
+*///?}
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 
 public final class GlobalTab {
     private static final Set<MinecraftServer> PENDING = ConcurrentHashMap.newKeySet();
+    //? if >=1.19 {
     private static final EnumSet<Action> ACTIONS = EnumSet.of(Action.ADD_PLAYER, Action.UPDATE_GAME_MODE,
             //? if >=1.21.2 {
             Action.UPDATE_LISTED, Action.UPDATE_LATENCY, Action.UPDATE_DISPLAY_NAME, Action.UPDATE_HAT,
@@ -25,6 +32,7 @@ public final class GlobalTab {
             //?} else {
             /*Action.UPDATE_LISTED, Action.UPDATE_LATENCY, Action.UPDATE_DISPLAY_NAME);
             *///?}
+    //?}
 
     private GlobalTab() {
     }
@@ -33,16 +41,39 @@ public final class GlobalTab {
         ServerLifecycleEvents.SERVER_STOPPED.register(PENDING::remove);
     }
 
+    //? if >=1.19 {
     static ClientboundPlayerInfoUpdatePacket packet(ServerPlayer player) {
         return new ClientboundPlayerInfoUpdatePacket(ACTIONS, List.of(player));
+    //?} else {
+    /*public static ClientboundPlayerInfoPacket remove(Iterable<UUID> ids) {
+        var packet = new ClientboundPlayerInfoPacket(Action.REMOVE_PLAYER, List.of());
+        for (UUID id : ids) {
+            packet.getEntries().add(new ClientboundPlayerInfoPacket.PlayerUpdate(new GameProfile(id, null), 0, null, null));
+        }
+        return packet;
+    }
+
+    static ClientboundPlayerInfoPacket packet(ServerPlayer player) {
+        return new ClientboundPlayerInfoPacket(Action.ADD_PLAYER, player);
+    *///?}
     }
 
     /** Mixin linkage for refreshing foreign entries from the owning world's players. */
+    //? if >=1.19 {
     public static void refresh(PlayerList list, ClientboundPlayerInfoUpdatePacket packet) {
         if (packet.actions().contains(Action.ADD_PLAYER)) return;
+    //?} else {
+    /*public static void refresh(PlayerList list, ClientboundPlayerInfoPacket packet) {
+        if (packet.getAction() == Action.ADD_PLAYER || packet.getAction() == Action.REMOVE_PLAYER) return;
+    *///?}
         boolean refreshed = false;
+        //? if >=1.19 {
         for (var entry : packet.entries()) {
             var player = list.getPlayer(entry.profileId());
+        //?} else {
+        /*for (var entry : packet.getEntries()) {
+            var player = list.getPlayer(entry.getProfile().getId());
+        *///?}
             if (player != null) refreshed |= Presence.refresh(player);
         }
         if (refreshed) changed();
@@ -83,7 +114,11 @@ public final class GlobalTab {
                 if (removed == null) removed = new ArrayList<>();
                 removed.add(id);
             }
+            //? if >=1.19 {
             if (removed != null) player.connection.send(new ClientboundPlayerInfoRemovePacket(removed));
+            //?} else {
+            /*if (removed != null) player.connection.send(remove(removed));
+            *///?}
             for (var entry : placements.entrySet()) {
                 var foreign = entry.getValue();
                 if (foreign.world() != world && sent.put(entry.getKey(), foreign.packet()) != foreign.packet()) {

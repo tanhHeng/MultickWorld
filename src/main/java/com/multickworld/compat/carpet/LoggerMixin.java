@@ -9,7 +9,11 @@ import com.multickworld.world.ChildServer;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Supplier;
+//? if >=1.19 {
 import net.minecraft.network.chat.Component;
+//?} else {
+/*import net.minecraft.network.chat.BaseComponent;
+*///?}
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
@@ -36,7 +40,11 @@ abstract class LoggerMixin {
     }
 
     @WrapMethod(method = "log(Ljava/util/function/Supplier;)V")
+    //? if >=1.19 {
     private void multickworld$broadcast(Supplier<Component[]> message, Operation<Void> original) {
+    //?} else {
+    /*private void multickworld$broadcast(Supplier<BaseComponent[]> message, Operation<Void> original) {
+    *///?}
         synchronized (LoggerRegistry.class) { original.call(message); }
     }
 

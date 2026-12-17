@@ -30,7 +30,11 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 
 /** Moves a player's live connection from one server to another (D3). */
 public final class Handoff {
+    //? if >=1.19 {
     private static final Component SHUTDOWN = Component.translatable("multiplayer.disconnect.server_shutdown");
+    //?} else {
+    /*private static final Component SHUTDOWN = new net.minecraft.network.chat.TranslatableComponent("multiplayer.disconnect.server_shutdown");
+    *///?}
     private static final Map<MinecraftServer, Set<Claim>> QUEUED = new HashMap<>();
 
     //? if <1.20.2 {
@@ -41,6 +45,9 @@ public final class Handoff {
     public interface PlayListener {
         /** Mixin linkage for storing the move before switching protocols. */
         CompletableFuture<Void> multickworld$moveTo(MinecraftServer destination);
+        //? if <1.19 {
+        /*boolean multickworld$moving();
+        *///?}
     }
 
     private Handoff() {
@@ -71,7 +78,11 @@ public final class Handoff {
         claim(destination, connection, cookie, null, () -> {
             if (destination == worlds.main()) closeUnclaimed(connection);
             else claimMain(worlds.main(), connection, cookie,
+                    //? if >=1.19 {
                     Component.literal("World " + worlds.nameOf(destination) + " is no longer running"));
+                    //?} else {
+                    /*new net.minecraft.network.chat.TextComponent("World " + worlds.nameOf(destination) + " is no longer running"));
+                    *///?}
         });
     }
 
@@ -111,7 +122,10 @@ public final class Handoff {
             while (iterator.hasNext()) {
                 Connection connection = iterator.next();
                 // Vanilla saves and disconnects players still in the play roster after stopping the listener.
-                //? if <1.20.2 {
+                //? if <1.19 {
+                /*if (connection.getPacketListener() instanceof PlayListener play
+                        && play.multickworld$moving() && connection.isConnected()) connection.disconnect(SHUTDOWN);
+                *///?} else if <1.20.2 {
                 /*if (connection.getPacketListener() instanceof ServerGamePacketListenerImpl play
                         && !play.isAcceptingMessages() && connection.isConnected()) connection.disconnect(SHUTDOWN);
                 *///?}
@@ -222,12 +236,24 @@ public final class Handoff {
                     player.connection.keepAliveTime = old.keepAliveTime;
                 }
                 if (cookie.opening() == null) LoginRouter.placed(server, player);
-                if (message != null) player.sendSystemMessage(message);
-                server.getConnection().getConnections().add(connection);
+                *///?}
+                //? if <1.19 {
+                /*if (message != null) player.sendMessage(message, net.minecraft.Util.NIL_UUID);
+                *///?} else if <1.20.2 {
+                /*if (message != null) player.sendSystemMessage(message);
+                *///?}
+                //? if <1.20.2 {
+                /*server.getConnection().getConnections().add(connection);
             } catch (Exception invalidData) {
                 com.mojang.logging.LogUtils.getLogger().error("Couldn't place player in world", invalidData);
-                var reason = Component.translatable("multiplayer.disconnect.invalid_player_data");
-                connection.send(new ClientboundDisconnectPacket(reason));
+                *///?}
+                //? if <1.19 {
+                /*var reason = new net.minecraft.network.chat.TranslatableComponent("multiplayer.disconnect.invalid_player_data");
+                *///?} else if <1.20.2 {
+                /*var reason = Component.translatable("multiplayer.disconnect.invalid_player_data");
+                *///?}
+                //? if <1.20.2 {
+                /*connection.send(new ClientboundDisconnectPacket(reason));
                 connection.disconnect(reason);
                 if (connection.getPacketListener() != previous && list.getPlayer(profile.getId()) != null) {
                     connection.handleDisconnection();

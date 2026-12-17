@@ -8,8 +8,9 @@ val mcVersion = stonecutter.current.version
 val javaVersion = prop("java_version").toInt()
 
 // Versions not ported yet (plan Phase 4) build nothing; move the bound down as each port lands.
-val ported = stonecutter.eval(mcVersion, ">=1.19.4")
+val ported = stonecutter.eval(mcVersion, ">=1.18.2")
 val legacyPlay = ported && stonecutter.eval(mcVersion, "<1.20.2")
+val legacyResources = if (stonecutter.eval(mcVersion, "<1.19")) "legacy1182" else "legacy"
 if (!ported) tasks.configureEach { enabled = false }
 
 version = "${prop("mod_version")}+$mcVersion"
@@ -37,7 +38,7 @@ dependencies {
 }
 
 loom {
-    val resources = if (legacyPlay) "legacy" else "resources"
+    val resources = if (legacyPlay) legacyResources else "resources"
     if (ported) accessWidenerPath = rootProject.file("src/main/$resources/${prop("mod_id")}.accesswidener")
     runConfigs.configureEach {
         ideConfigGenerated(true)
@@ -46,7 +47,7 @@ loom {
 
 tasks.processResources {
     if (legacyPlay) {
-        val legacy = rootProject.file("src/main/legacy")
+        val legacy = rootProject.file("src/main/$legacyResources")
         exclude { it.name.endsWith(".accesswidener") && it.file.parentFile != legacy }
         from(legacy)
     }
@@ -57,6 +58,7 @@ tasks.processResources {
         "loader_version" to prop("loader_version"),
         "java_version" to javaVersion,
         "fabric_api_id" to prop("fabric_api_id"),
+        "queuedDispatch" to if (stonecutter.eval(mcVersion, "<1.19")) "\"PacketUtilsMixin\", " else "",
     )
     inputs.properties(props)
     filesMatching(listOf("fabric.mod.json", "*.mixins.json")) {

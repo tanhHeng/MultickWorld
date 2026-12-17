@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.Connection;
-//? if <1.21.2 {
+//? if >=1.19 && <1.21.2 {
 /*import net.minecraft.network.PacketSendListener;
 *///?}
 import net.minecraft.network.chat.Component;
@@ -16,7 +16,11 @@ import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
 //?} else {
 /*import net.minecraft.network.protocol.game.ClientboundDisconnectPacket;
 *///?}
+//? if >=1.19 {
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+//?} else {
+/*import net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket;
+*///?}
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
@@ -49,8 +53,13 @@ public final class Presence {
     }
 
     // The sent map belongs to the placement's world thread and survives packet refreshes, not moves.
+    //? if >=1.19 {
     record Placement(MinecraftServer world, ClientboundPlayerInfoUpdatePacket packet,
                      Map<UUID, ClientboundPlayerInfoUpdatePacket> sent) {
+    //?} else {
+    /*record Placement(MinecraftServer world, ClientboundPlayerInfoPacket packet,
+                     Map<UUID, ClientboundPlayerInfoPacket> sent) {
+    *///?}
     }
 
     /** Returns an immutable snapshot of placed players and their worlds. */
@@ -94,10 +103,18 @@ public final class Presence {
             if (!session.pendingEviction) return;
             session.evicted = true;
         }
-        var reason = Component.translatable("multiplayer.disconnect.duplicate_login");
+        *///?}
+        //? if <1.19 {
+        /*var reason = new net.minecraft.network.chat.TranslatableComponent("multiplayer.disconnect.duplicate_login");
+        connection.setReadOnly();
+        connection.send(new ClientboundDisconnectPacket(reason), future -> connection.disconnect(reason));
+        *///?} else if <1.20.2 {
+        /*var reason = Component.translatable("multiplayer.disconnect.duplicate_login");
         connection.setReadOnly();
         connection.send(new ClientboundDisconnectPacket(reason), PacketSendListener.thenRun(() -> connection.disconnect(reason)));
-    }
+        *///?}
+        //? if <1.20.2 {
+    /*}
 
     public static synchronized boolean transferring(Connection connection) {
         Session session = SESSIONS.get(connection);
@@ -131,7 +148,11 @@ public final class Presence {
             /*first = session.leave == null;
             *///?}
             session.name = player.getScoreboardName();
+            //? if >=1.19 {
             session.leave = Component.translatable("multiplayer.player.left", name).withStyle(ChatFormatting.YELLOW);
+            //?} else {
+            /*session.leave = new net.minecraft.network.chat.TranslatableComponent("multiplayer.player.left", name).withStyle(ChatFormatting.YELLOW);
+            *///?}
             session.placement = placement;
         }
         GlobalChat.announce(world, first ? joined : GlobalChat.moved(world, name));
@@ -210,8 +231,10 @@ public final class Presence {
         //? if >=1.20.2 {
         // The common disconnect packet is valid in both play and configuration.
         Component reason = PlayerList.DUPLICATE_LOGIN_DISCONNECT_MESSAGE;
-        //?} else {
+        //?} else if >=1.19 {
         /*Component reason = Component.translatable("multiplayer.disconnect.duplicate_login");
+        *///?} else {
+        /*Component reason = new net.minecraft.network.chat.TranslatableComponent("multiplayer.disconnect.duplicate_login");
         *///?}
         ClientboundDisconnectPacket packet = null;
         for (Connection connection : duplicates) {
@@ -235,7 +258,7 @@ public final class Presence {
             }
             if (packet == null) packet = new ClientboundDisconnectPacket(reason);
             connection.setReadOnly();
-            //? if >=1.21.2 {
+            //? if >=1.21.2 || <1.19 {
             connection.send(packet, future -> connection.disconnect(reason));
             //?} else {
             /*connection.send(packet, PacketSendListener.thenRun(() -> connection.disconnect(reason)));

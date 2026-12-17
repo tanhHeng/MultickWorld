@@ -51,14 +51,22 @@ abstract class StoredUserListMixin {
             //?} else {
             /*UUID target = ban.getUser().getId();
             *///?}
+            //? if >=1.19 {
             Component reason = Component.translatable("multiplayer.disconnect.banned");
+            //?} else {
+            /*Component reason = new net.minecraft.network.chat.TranslatableComponent("multiplayer.disconnect.banned");
+            *///?}
             multickworld$otherRosters(worlds, list -> {
                 ServerPlayer player = list.getPlayer(target);
                 if (player != null) player.connection.disconnect(reason);
             });
         } else if ((Object) this == admin.getIpBans() && entry instanceof IpBanListEntry ban) {
             String address = ban.getUser();
+            //? if >=1.19 {
             Component reason = Component.translatable("multiplayer.disconnect.ip_banned");
+            //?} else {
+            /*Component reason = new net.minecraft.network.chat.TranslatableComponent("multiplayer.disconnect.ip_banned");
+            *///?}
             multickworld$otherRosters(worlds, list -> {
                 for (ServerPlayer player : list.getPlayersWithAddress(address)) player.connection.disconnect(reason);
             });

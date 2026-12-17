@@ -16,18 +16,29 @@ import net.minecraft.core.Registry;
 //?}
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.server.ReloadableServerResources;
+//? if >=1.19 {
 import net.minecraft.server.WorldLoader;
+//?} else {
+/*import net.minecraft.server.WorldStem;
+import net.minecraft.server.packs.resources.MultiPackResourceManager;
+*///?}
 import net.minecraft.server.packs.resources.CloseableResourceManager;
 //? if >=1.21.2 {
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.tags.TagLoader;
 //?}
+//? if >=1.19 {
 import net.minecraft.world.level.WorldDataConfiguration;
+//?}
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
+//? if >=1.19 {
 @Mixin(WorldLoader.class)
+//?} else {
+/*@Mixin(WorldStem.class)
+*///?}
 abstract class WorldLoaderMixin {
     //? if >=1.21.2 {
     // A second tag preparation creates new unbound sets instead of reusing main's published sets.
@@ -39,6 +50,7 @@ abstract class WorldLoaderMixin {
     }
     //?}
 
+    //? if >=1.19 {
     // The final load stage captures the result factory supplied by ChildServer.start.
     @Redirect(method = "method_42097", at = @At(value = "INVOKE",
             //? if >=1.21.2 {
@@ -71,12 +83,25 @@ abstract class WorldLoaderMixin {
         resources.set(pair.getSecond());
         return pair;
     }
+    //?} else {
+    /*@ModifyExpressionValue(method = "load", at = @At(value = "NEW", target = "net/minecraft/server/packs/resources/MultiPackResourceManager"))
+    private static MultiPackResourceManager multickworld$captureResources(MultiPackResourceManager opened,
+            @Share("resources") LocalRef<CloseableResourceManager> resources) {
+        resources.set(opened);
+        return opened;
+    }
+    *///?}
 
     // Vanilla closes on asynchronous reload failure but not when initial registry loading throws.
     @Redirect(method = "load", at = @At(value = "INVOKE",
             target = "Ljava/util/concurrent/CompletableFuture;failedFuture(Ljava/lang/Throwable;)Ljava/util/concurrent/CompletableFuture;"))
+    //? if >=1.19 {
     private static CompletableFuture<?> multickworld$closeFailedChildLoad(Throwable failure, WorldLoader.InitConfig init,
             WorldLoader.WorldDataSupplier<?> supplier, WorldLoader.ResultFactory<?, ?> factory, Executor background, Executor foreground,
+    //?} else {
+    /*private static CompletableFuture<?> multickworld$closeFailedChildLoad(Throwable failure, WorldStem.InitConfig init,
+            WorldStem.DataPackConfigSupplier factory, WorldStem.WorldDataSupplier supplier, Executor background, Executor foreground,
+    *///?}
             @Share("resources") LocalRef<CloseableResourceManager> resources) {
         CloseableResourceManager opened = resources.get();
         if (opened != null && ChildServer.class.isNestmateOf(factory.getClass())) {
