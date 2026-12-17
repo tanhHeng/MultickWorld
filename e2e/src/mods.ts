@@ -1,6 +1,7 @@
 import type { ModSet } from './types.ts';
 
 export const FABRIC_API: Readonly<Record<string, string>> = {
+  '1.17.1': '31ES0yWr', // 0.46.1+1.17
   '1.18.2': 'qk28POfr', // 0.77.0+1.18.2
   '1.19.4': 'nyAmoHlr', // 0.87.2+1.19.4
   '1.20.1': 'yrEIcolH', // 0.92.13+1.20.1
@@ -41,7 +42,18 @@ const proxy1182 = ['e0gPnw32'];
 const carpet1182 = ['Gt4ohwGH', 'qJrXnJXF', 'BtniZiNY'];
 const perf1182 = ['ALnv7Npy', 'sXd8Pooa'];
 
+const proxy1171 = ['4mdGBekc'];
+const carpet1171 = ['LXR8CUeL', 'TMndmKvt', '72bj9aHc'];
+const perf1171 = ['FHFKMKeu', 'xB6Xi4KG'];
+
 export const MOD_SETS: Readonly<Record<string, Readonly<Record<string, ModSet>>>> = {
+  '1.17.1': {
+    via: { modrinth: via },
+    proxy: { modrinth: proxy1171, velocity: true },
+    carpet: { modrinth: carpet1171 },
+    perf: { modrinth: perf1171 },
+    all: { modrinth: [...via, ...proxy1171, ...carpet1171, ...perf1171], velocity: true },
+  },
   '1.18.2': {
     via: { modrinth: via },
     proxy: { modrinth: proxy1182, velocity: true },
