@@ -73,6 +73,9 @@ public final class LoginRouter {
     //?} else {
     /*public static void route(MinecraftServer main, Connection connection, GameProfile profile) {
         if (!main.getConnection().getConnections().remove(connection)) return;
+        // Before removal Fabric's disconnect hook owns cleanup. Routing bypasses vanilla placeNewPlayer.
+        var login = (net.minecraft.server.network.ServerLoginPacketListenerImpl) connection.getPacketListener();
+        net.fabricmc.fabric.impl.networking.server.ServerNetworkingImpl.getAddon(login).handlePlayTransition();
         if (!Presence.active(connection)) {
             Presence.disconnected(connection, main);
             return;

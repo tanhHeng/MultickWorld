@@ -15,9 +15,7 @@ import net.minecraft.server.MinecraftServer;
 //? if >=1.20.2 {
 import net.minecraft.server.network.CommonListenerCookie;
 //?} else {
-/*import net.minecraft.network.PacketSendListener;
-import net.minecraft.network.protocol.login.ClientboundGameProfilePacket;
-import net.minecraft.network.protocol.login.ClientboundLoginCompressionPacket;
+/*import net.minecraft.network.protocol.login.ClientboundGameProfilePacket;
 import org.spongepowered.asm.mixin.Unique;
 *///?}
 import net.minecraft.server.network.ServerLoginPacketListenerImpl;
@@ -104,11 +102,7 @@ abstract class ServerLoginPacketListenerMixin {
         if (!multickworld$waiting || Presence.isOnline(gameProfile.getId()) || !connection.isConnected()) return;
         multickworld$waiting = false;
         connection.setReadOnly();
-        int threshold = server.getCompressionThreshold();
-        if (threshold >= 0 && !connection.isMemoryConnection()) {
-            connection.send(new ClientboundLoginCompressionPacket(threshold),
-                    PacketSendListener.thenRun(() -> connection.setupCompression(threshold, true)));
-        }
+        // Fabric sends compression before its login queries.
         connection.send(new ClientboundGameProfilePacket(gameProfile));
         Presence.reserve(connection, gameProfile.getId());
         // The connection list is still being iterated by ServerConnectionListener.tick.
