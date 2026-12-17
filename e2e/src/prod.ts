@@ -111,7 +111,7 @@ async function installMod(id: string, modsDir: string): Promise<void> {
   const version = JSON.parse(bytes.toString('utf8')) as {
     files: { primary: boolean; filename: string; url: string; hashes: { sha512: string } }[];
   };
-  const file = version.files.find(({ primary }) => primary);
+  const file = version.files.find(({ primary }) => primary) ?? (version.files.length === 1 ? version.files[0] : undefined);
   if (!file) throw new Error(`No primary Modrinth file for ${id}`);
   const path = resolve(cacheDir, `modrinth-${id}.jar`);
   await verifiedJar(path, file.url, 'sha512', file.hashes.sha512);
