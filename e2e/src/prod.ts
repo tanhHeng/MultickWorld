@@ -183,7 +183,7 @@ login-ratelimit = 0
 command-rate-limit = 0
 `),
     writeFile(resolve(dir, 'forwarding.secret'), secret, { mode: 0o600 }),
-    mc === '1.18.2'
+    mc.localeCompare('1.18.2', 'en', { numeric: true }) <= 0
       ? writeFile(resolve(configDir, 'FabricProxy.toml'), `Velocity = true\nsecret = "${secret}"\n`, { mode: 0o600 })
       : writeFile(resolve(configDir, 'FabricProxy-Lite.toml'), `secret = "${secret}"\n`, { mode: 0o600 }),
   ]);

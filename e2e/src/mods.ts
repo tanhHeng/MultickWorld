@@ -42,7 +42,7 @@ const proxy1182 = ['e0gPnw32'];
 const carpet1182 = ['Gt4ohwGH', 'qJrXnJXF', 'BtniZiNY'];
 const perf1182 = ['ALnv7Npy', 'sXd8Pooa'];
 
-const proxy1171 = ['4mdGBekc'];
+const proxy1171 = ['IAcT8aZH'];
 const carpet1171 = ['LXR8CUeL', 'TMndmKvt', '72bj9aHc'];
 const perf1171 = ['FHFKMKeu', 'xB6Xi4KG'];
 
