@@ -1,6 +1,6 @@
 package com.multickworld.compat.carpet;
 
-//? if >=1.19 && <1.20 {
+//? if <1.20 {
 /*import carpet.CarpetServer;
 import carpet.commands.TickCommand;
 import carpet.helpers.EntityPlayerActionPack;
@@ -8,7 +8,6 @@ import carpet.helpers.TickSpeed;
 import carpet.logging.HUDController;
 import carpet.network.CarpetClient;
 import carpet.network.ServerNetworkHandler;
-import carpet.script.external.Carpet;
 import carpettisaddition.logging.loggers.tickwarp.DefaultTickWarpInfo;
 import carpettisaddition.logging.loggers.tickwarp.MemorizedTickWarpInfo;
 import carpettisaddition.logging.loggers.tickwarp.TickWarpHUDLogger;
@@ -46,8 +45,14 @@ abstract class VanillaTickFieldsMixin {}
 @Mixin(targets = "net.minecraft.world.level.chunk.LevelChunk$BoundTickingBlockEntity")
 abstract class BlockEntityTickFieldsMixin {}
 
-@Mixin(value = {TickCommand.class, HUDController.class, Carpet.class}, remap = false)
-abstract class CarpetTickFieldsMixin {}
+*///?}
+//? if <1.19 {
+/*@Mixin(value = {TickCommand.class, HUDController.class, carpet.script.CarpetEventServer.class}, remap = false)
+*///?} else if <1.20 {
+/*@Mixin(value = {TickCommand.class, HUDController.class, carpet.script.external.Carpet.class}, remap = false)
+*///?}
+//? if <1.20 {
+/*abstract class CarpetTickFieldsMixin {}
 
 @Mixin(value = EntityPlayerActionPack.class, remap = false)
 abstract class ActionPackTickFieldsMixin {}

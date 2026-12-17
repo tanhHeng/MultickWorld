@@ -30,10 +30,10 @@ abstract class CarpetServerMixin {
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private static void multickworld$tickChild(MinecraftServer server, CallbackInfo ci) {
         if (!(server instanceof ChildServer)) return;
-        //? if >=1.19 && <1.20 {
+        //? if <1.20 {
         /*carpet.helpers.TickSpeed.tick();
         carpet.CarpetSettings.impendingFillSkipUpdates.set(false);
-        *///?} else if >=1.20 && <1.20.2 {
+        *///?} else if <1.20.2 {
         /*((carpet.fakes.MinecraftServerInterface) server).getTickRateManager().tick();
         carpet.CarpetSettings.impendingFillSkipUpdates.set(false);
         *///?}

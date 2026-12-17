@@ -1,9 +1,8 @@
 package com.multickworld.compat.carpet;
 
-//? if >=1.19 && <1.20.2 {
+//? if <1.20.2 {
 /*import carpet.CarpetServer;
 import carpet.network.ServerNetworkHandler;
-import carpet.patches.TickSyncedBorderExtent;
 import com.multickworld.world.ChildServer;
 import java.util.Iterator;
 import java.util.Set;
@@ -43,7 +42,7 @@ abstract class ServerTickRateManagerMixin {
 *///?}
 
 //? if >=1.19 && <1.20.2 {
-/*@Mixin(value = TickSyncedBorderExtent.class, remap = false)
+/*@Mixin(value = carpet.patches.TickSyncedBorderExtent.class, remap = false)
 abstract class TickSyncedBorderMixin {
     @Redirect(method = "getLerpRemainingTime", at = @At(value = "FIELD", target = "Lcarpet/CarpetServer;minecraft_server:Lnet/minecraft/server/MinecraftServer;"))
     private MinecraftServer multickworld$current() {
@@ -52,7 +51,9 @@ abstract class TickSyncedBorderMixin {
     }
 }
 
-@Mixin(value = ServerNetworkHandler.class, remap = false)
+*///?}
+//? if <1.20.2 {
+/*@Mixin(value = ServerNetworkHandler.class, remap = false)
 abstract class ServerNetworkHandlerMixin {
     @Inject(method = "onHello", at = @At("HEAD"), cancellable = true)
     private static void multickworld$mainOnly(ServerPlayer player, FriendlyByteBuf data, CallbackInfo ci) {
@@ -63,15 +64,15 @@ abstract class ServerNetworkHandlerMixin {
             "updateSuperHotStateToConnectedPlayers", "updateTickPlayerActiveTimeoutToConnectedPlayers"},
             at = @At(value = "INVOKE", target = "Ljava/util/Set;iterator()Ljava/util/Iterator;"), require = 4)
     *///?}
-    //? if >=1.19 && <1.20 {
+    //? if <1.20 {
     /*private static Iterator<ServerPlayer> multickworld$recipients(Set<ServerPlayer> registered) {
         var child = ChildServer.current();
         return child == null ? registered.iterator() : child.getPlayerList().getPlayers().iterator();
-    *///?} else if >=1.20 && <1.20.2 {
+    *///?} else if <1.20.2 {
     /*private static Iterator<ServerPlayer> multickworld$recipients(Set<ServerPlayer> registered, MinecraftServer server) {
         return server instanceof ChildServer ? server.getPlayerList().getPlayers().iterator() : registered.iterator();
     *///?}
-//? if >=1.19 && <1.20.2 {
+//? if <1.20.2 {
     /*}
 }
 
@@ -82,19 +83,19 @@ abstract class TickDataMixin {
     //? if >=1.20 && <1.20.2 {
     /*@Shadow private MinecraftServer server;
     *///?}
-    //? if >=1.19 && <1.20.2 {
+    //? if <1.20.2 {
     /*@Shadow private net.minecraft.nbt.CompoundTag tag;
 
     @Inject(method = "build", at = @At("HEAD"))
     private void multickworld$includeSuperHot(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<FriendlyByteBuf> result) {
         if (tag.contains("TickRate") && tag.contains("TickingState")) {
             *///?}
-            //? if >=1.19 && <1.20 {
+            //? if <1.20 {
             /*tag.putBoolean("SuperHotState", com.multickworld.compat.CarpetTickState.current().is_superHot);
-            *///?} else if >=1.19 && <1.20.2 {
+            *///?} else if <1.20.2 {
             /*tag.putBoolean("SuperHotState", ((carpet.fakes.MinecraftServerInterface) server).getTickRateManager().isSuperHot());
             *///?}
-//? if >=1.19 && <1.20.2 {
+//? if <1.20.2 {
         /*}
     }
 }
