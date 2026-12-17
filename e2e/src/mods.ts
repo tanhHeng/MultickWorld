@@ -1,7 +1,7 @@
 import type { ModSet } from './types.ts';
 
 export const FABRIC_API: Readonly<Record<string, string>> = {
-  '1.17.1': '31ES0yWr', // 0.46.1+1.17
+  '1.17.1': '8JmQ2bVs', // 0.41.3+1.17: 0.42+ loads Style before TIS mixins when FabricProxy is installed
   '1.18.2': 'qk28POfr', // 0.77.0+1.18.2
   '1.19.4': 'nyAmoHlr', // 0.87.2+1.19.4
   '1.20.1': 'yrEIcolH', // 0.92.13+1.20.1
