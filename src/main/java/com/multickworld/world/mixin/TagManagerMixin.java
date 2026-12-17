@@ -18,8 +18,9 @@ abstract class TagManagerMixin {
 
     @Redirect(method = "method_33182", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/tags/SerializationTags;bind(Lnet/minecraft/tags/TagContainer;)V"))
-    private void multickworld$bindMainTags(TagContainer tags) {
-        if (!ChildServer.ownsRegistries(registryAccess)) SerializationTags.bind(tags);
+    private void multickworld$bindTags(TagContainer tags) {
+        if (ChildServer.ownsRegistries(registryAccess)) ChildServer.rememberTags(registryAccess, tags);
+        else SerializationTags.bind(tags);
     }
 }
 *///?}

@@ -60,7 +60,7 @@ tasks.processResources {
         "java_version" to javaVersion,
         "fabric_api_id" to prop("fabric_api_id"),
         "queuedDispatch" to if (stonecutter.eval(mcVersion, "<1.19")) "\"PacketUtilsMixin\", " else "",
-        "worldResources" to if (stonecutter.eval(mcVersion, "<1.18")) "\"TagManagerMixin\""
+        "worldResources" to if (stonecutter.eval(mcVersion, "<1.18")) "\"TagManagerMixin\", \"TagFactoryImplMixin\""
             else "\"ReloadableServerResourcesAccessor\", \"WorldLoaderMixin\"",
     )
     inputs.properties(props)

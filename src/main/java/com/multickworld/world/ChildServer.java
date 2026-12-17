@@ -16,8 +16,9 @@ import net.minecraft.core.RegistryAccess;
 *///?}
 //? if <1.18 {
 /*import com.google.common.collect.MapMaker;
-import java.util.Collections;
-import java.util.Set;
+import java.lang.ref.WeakReference;
+import java.util.concurrent.ConcurrentMap;
+import net.minecraft.tags.TagContainer;
 import net.minecraft.resources.RegistryReadOps;
 import net.minecraft.resources.RegistryWriteOps;
 import net.minecraft.server.ServerResources;
@@ -172,11 +173,20 @@ public final class ChildServer extends MinecraftServer {
     *///?}
 
     //? if <1.18 {
-    /*// Tag reload runs on background threads. Weak keys compare by identity and do not retain closed worlds.
-    private static final Set<RegistryAccess> CHILD_REGISTRIES = Collections.newSetFromMap(new MapMaker().weakKeys().makeMap());
+    /*// Reload runs on background threads. Keep the identity marker even if a failed reload's tags are collected.
+    private static final ConcurrentMap<RegistryAccess, WeakReference<TagContainer>> CHILD_TAGS = new MapMaker().weakKeys().makeMap();
 
     public static boolean ownsRegistries(RegistryAccess registries) {
-        return CHILD_REGISTRIES.contains(registries);
+        return CHILD_TAGS.containsKey(registries);
+    }
+
+    public static void rememberTags(RegistryAccess registries, TagContainer tags) {
+        CHILD_TAGS.put(registries, new WeakReference<>(tags));
+    }
+
+    public static TagContainer childTags(RegistryAccess registries) {
+        // The active TagManager owns the container throughout Fabric's dynamic registry pass.
+        return CHILD_TAGS.get(registries).get();
     }
     *///?}
 
@@ -196,7 +206,7 @@ public final class ChildServer extends MinecraftServer {
             //? if <1.18 {
             /*var configuration = configurePackRepository(packs, main.getWorldData().getDataPackConfig(), false);
             var registries = RegistryAccess.builtin();
-            CHILD_REGISTRIES.add(registries);
+            rememberTags(registries, null);
             var resources = ServerResources.loadResources(packs.openAllSelected(), registries, Commands.CommandSelection.DEDICATED,
                     main.getFunctionCompilationLevel(), Util.backgroundExecutor(), Runnable::run).join();
             *///?} else if <1.19 {
