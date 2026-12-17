@@ -7,7 +7,7 @@ import type { BotSession, ScenarioContext } from '../types.ts';
 
 export const users = ['mw_carpet', 'mw_mover', 'cbot', 'mw_claim', 'mw_shadow', 'mw_stop'] as const;
 
-const pushLimit = /^current value: 123 \(modified value\)$/;
+const pushLimit = /^[Cc]urrent value: 123 \(modified value\)$/;
 const scriptResult = /^\s*= 2\s+\(/;
 
 async function waitFor(predicate: () => Promise<boolean>, message: string) {
@@ -179,15 +179,24 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
       bot.on('messagestr', line => { lines.push(line); });
       // Mineflayer's name-keyed roster collapses two profiles with the same name.
       const shadows = new Map<string, boolean>();
-      bot._client.on('player_info', ({ data }) => {
-        for (const { uuid, player, listed } of data) {
-          if (player?.name === 'mw_shadow' && !shadows.has(uuid)) shadows.set(uuid, false);
-          if (listed !== undefined && shadows.has(uuid)) shadows.set(uuid, Boolean(listed));
-        }
-      });
-      bot._client.on('player_remove', ({ players }) => {
-        for (const uuid of players) shadows.delete(uuid);
-      });
+      if (bot.supportFeature('playerInfoActionIsBitfield')) {
+        bot._client.on('player_info', ({ data }) => {
+          for (const { uuid, player, listed } of data) {
+            if (player?.name === 'mw_shadow' && !shadows.has(uuid)) shadows.set(uuid, false);
+            if (listed !== undefined && shadows.has(uuid)) shadows.set(uuid, Boolean(listed));
+          }
+        });
+        bot._client.on('player_remove', ({ players }) => {
+          for (const uuid of players) shadows.delete(uuid);
+        });
+      } else {
+        bot._client.on('player_info', ({ action, data }) => {
+          for (const { uuid, name } of data) {
+            if (action === 'add_player' && name === 'mw_shadow') shadows.set(uuid, true);
+            if (action === 'remove_player') shadows.delete(uuid);
+          }
+        });
+      }
       return { bot, lines, shadows };
     });
     function observe(name: string) {

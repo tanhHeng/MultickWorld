@@ -35,7 +35,7 @@ export default async function startProduction(repoRoot: string, runDir: string, 
 
   const [launcher, proxy] = await Promise.all([
     fabricLauncher(mc, loader),
-    modSet?.velocity ? prepareVelocity(runDir, port, backendPort) : undefined,
+    modSet?.velocity ? prepareVelocity(runDir, port, backendPort, mc) : undefined,
     copyFile(resolve(repoRoot, 'versions', mc, 'build/libs', mod), resolve(modsDir, mod)),
     ...[FABRIC_API[mc]!, ...(modSet?.modrinth ?? [])].map((id) => installMod(id, modsDir)),
   ]);
@@ -147,7 +147,7 @@ async function fabricLauncher(mc: string, loader: string): Promise<string> {
   return path;
 }
 
-async function prepareVelocity(runDir: string, port: number, backendPort: number) {
+async function prepareVelocity(runDir: string, port: number, backendPort: number, mc: string) {
   const jar = resolve(cacheDir, velocityJar);
   await verifiedJar(jar, `https://fill-data.papermc.io/v1/objects/${velocitySha256}/${velocityJar}`, 'sha256', velocitySha256);
   const dir = resolve(runDir, '../run-velocity');
@@ -174,7 +174,9 @@ login-ratelimit = 0
 command-rate-limit = 0
 `),
     writeFile(resolve(dir, 'forwarding.secret'), secret, { mode: 0o600 }),
-    writeFile(resolve(configDir, 'FabricProxy-Lite.toml'), `secret = "${secret}"\n`, { mode: 0o600 }),
+    mc === '1.18.2'
+      ? writeFile(resolve(configDir, 'FabricProxy.toml'), `Velocity = true\nsecret = "${secret}"\n`, { mode: 0o600 })
+      : writeFile(resolve(configDir, 'FabricProxy-Lite.toml'), `secret = "${secret}"\n`, { mode: 0o600 }),
   ]);
   return { dir, jar };
 }
