@@ -19,8 +19,11 @@ abstract class PacketUtilsMixin {
         *///?}
         //? if <1.18 {
         /*// A stopped server executes this task inline on Netty. Replaying there would queue the same packet recursively.
-        if (listener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl game && game.server.isStopped()
-                || listener instanceof Handoff.PlayListener play && play.multickworld$moving()) {
+        boolean moving = listener instanceof Handoff.PlayListener play && play.multickworld$moving();
+        if (moving || listener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl game && game.server.isStopped()) {
+            if (!moving && listener.getConnection().getPacketListener() == listener) {
+                listener.getConnection().disconnect(new net.minecraft.network.chat.TranslatableComponent("multiplayer.disconnect.server_shutdown"));
+            }
         *///?} else if <1.19 {
         /*if (listener instanceof Handoff.PlayListener play && play.multickworld$moving()) {
         *///?}
