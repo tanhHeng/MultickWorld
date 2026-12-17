@@ -16,8 +16,16 @@ abstract class PacketUtilsMixin {
     // Queued dispatch checks the socket, which stays connected across a handoff.
     @Inject(method = "method_11072", at = @At("HEAD"), cancellable = true)
     private static void multickworld$discardOldPacket(PacketListener listener, Packet<?> packet, CallbackInfo ci) {
-        if (listener instanceof Handoff.PlayListener play && play.multickworld$moving()) {
-            // Discarding a queued payload skips the release in its handle method.
+        *///?}
+        //? if <1.18 {
+        /*// A stopped server executes this task inline on Netty. Replaying there would queue the same packet recursively.
+        if (listener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl game && game.server.isStopped()
+                || listener instanceof Handoff.PlayListener play && play.multickworld$moving()) {
+        *///?} else if <1.19 {
+        /*if (listener instanceof Handoff.PlayListener play && play.multickworld$moving()) {
+        *///?}
+        //? if <1.19 {
+            /*// Discarding a queued payload skips the release in its handle method.
             if (packet instanceof ServerboundCustomPayloadPacket payload) payload.getData().release();
             ci.cancel();
         }
