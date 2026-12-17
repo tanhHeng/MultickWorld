@@ -264,7 +264,7 @@ public final class WorldManager {
         for (int i = players.size() - 1; i >= 0; i--) {
             var listener = players.get(i).connection;
             if (listener.connection instanceof Presence.FakeConnection) {
-                // Carpet removes a duplicate synchronously rather than queuing a kill for the next tick.
+                // Carpet queues the fake's disconnect on this server before real players detach.
                 listener.disconnect(Component.translatable("multiplayer.disconnect.duplicate_login"));
             }
         }
