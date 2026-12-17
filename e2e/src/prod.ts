@@ -14,8 +14,16 @@ const installerVersion = '1.1.2';
 const velocityJar = 'velocity-4.3.1-45.jar';
 const velocitySha256 = '0844bcabdcdb4f5b875906fd4c3365bc1bb76918e42bc595ed88ad195258dd75';
 
+function backendJava(mc: string): string {
+  if (mc.localeCompare('1.20.4', 'en', { numeric: true }) > 0) return 'java';
+  const home = process.env.JAVA17_HOME;
+  if (!home) throw new Error(`Set JAVA17_HOME to a JDK 17 installation for Minecraft ${mc} production runs`);
+  return resolve(home, 'bin/java');
+}
+
 export default async function startProduction(repoRoot: string, runDir: string, mc: string, port: number,
   scenario: ScenarioModule, modSet: ModSet | undefined, timeoutMs: number): Promise<ServerHandle> {
+  const java = backendJava(mc);
   const args = [`:${mc}:build`, '--console=plain'];
   const build = process.platform === 'win32'
     ? spawn('cmd.exe', ['/d', '/s', '/c', `gradlew.bat ${args.join(' ')}`], { cwd: repoRoot, stdio: 'inherit' })
@@ -40,7 +48,7 @@ export default async function startProduction(repoRoot: string, runDir: string, 
     ...[FABRIC_API[mc]!, ...(modSet?.modrinth ?? [])].map((id) => installMod(id, modsDir)),
   ]);
   const systemProperties = Object.entries(scenario.systemProperties ?? {}).map(([key, value]) => `-Dmultickworld.${key}=${value}`);
-  const backend = await startServer('java', [...systemProperties, '-jar', launcher, 'nogui'], runDir, timeoutMs, /Done \(/);
+  const backend = await startServer(java, [...systemProperties, '-jar', launcher, 'nogui'], runDir, timeoutMs, /Done \(/);
   if (!proxy) return backend;
 
   let velocity: ServerHandle;
@@ -65,13 +73,14 @@ export default async function startProduction(repoRoot: string, runDir: string, 
 /** Starts the backend again on `runDir` without MultickWorld; Fabric API and the mod set stay installed. */
 export async function relaunchWithoutMod(repoRoot: string, runDir: string, mc: string, save: SaveLocation | undefined,
   timeoutMs: number): Promise<ServerHandle> {
+  const java = backendJava(mc);
   const properties = await readFile(resolve(repoRoot, 'gradle.properties'), 'utf8');
   const launcher = await fabricLauncher(mc, gradleProperty(properties, 'loader_version'));
   const modsDir = resolve(runDir, 'mods');
   await Promise.all((await readdir(modsDir)).filter((name) => name.startsWith('multickworld-'))
     .map((name) => rm(resolve(modsDir, name))));
   const saveArgs = save ? ['--universe', save.universe, '--world', save.world] : [];
-  return startServer('java', ['-jar', launcher, 'nogui', ...saveArgs], runDir, timeoutMs, /Done \(/);
+  return startServer(java, ['-jar', launcher, 'nogui', ...saveArgs], runDir, timeoutMs, /Done \(/);
 }
 
 function gradleProperty(properties: string, key: string): string {
