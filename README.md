@@ -1,0 +1,99 @@
+# MultickWorld
+
+[![License](https://img.shields.io/badge/license-LGPL--3.0-blue?style=flat-square)](LICENSE)
+![Minecraft](https://img.shields.io/badge/minecraft-1.17.x%20%7C%201.18.x%20%7C%201.19.4%20%7C%201.20.1%20%7C%201.20.4%20%7C%201.20.6%20%7C%201.21.1%20%7C%201.21.11-brightgreen?style=flat-square)
+![Loader](https://img.shields.io/badge/loader-Fabric-dbd0b4?style=flat-square)
+![Environment](https://img.shields.io/badge/environment-server-orange?style=flat-square)
+
+**English** | [中文](README_zh.md)
+
+Run several independent worlds side by side in one server JVM!
+
+## Features
+
+- **Independent dimensions:** every world has its own overworld, nether and end.
+- **Independent tick loops:** worlds never touch each other's tick loop. Run `/tick freeze` in one world while another keeps going. Each world runs on its own thread, so MSPT is measured per world!
+- **Vanilla behaviour inside a tick:** running worlds on separate threads changes nothing that happens within a tick; almost all technical and redstone mechanics work exactly as in vanilla.
+- **Server-side only:** vanilla clients can join.
+
+## Supported versions
+
+### Tick loop provider
+
+| Minecraft | Java | `/tick` command from |
+|---|---|---|
+| 1.17.x | 17+ | Carpet |
+| 1.18.x | 17+ | Carpet |
+| 1.19.4 | 17+ | Carpet |
+| 1.20, 1.20.1 | 17+ | Carpet |
+| 1.20.3, 1.20.4 | 17+ | vanilla |
+| 1.20.5, 1.20.6 | 21+ | vanilla |
+| 1.21, 1.21.1 | 21+ | vanilla |
+| 1.21.11 | 21+ | vanilla |
+
+### Dependencies
+
+All versions need Fabric Loader 0.20.1 or newer and Fabric API. Below 1.20.3, vanilla has no `/tick` command: install [Carpet](https://modrinth.com/mod/carpet) to get per-world `/tick`.
+
+### Mod compatibility
+
+Tested together with MultickWorld:
+
+| Mod | Notes |
+|---|---|
+| Carpet, Carpet TIS Addition, Carpet Extra | See [Carpet compatibility](#carpet-compatibility). |
+| ViaFabric (ViaVersion, ViaBackwards) | Players on other client versions can switch worlds. |
+| FabricProxy-Lite (FabricProxy on 1.17.1 and 1.18.x) | Behind Velocity with modern forwarding. |
+| Lithium, MagicLib | No known issues. |
+| LuckPerms | Permissions work in every world. LuckPerms stays bound to `main`; `/lp verbose` does not follow a player into another world. |
+
+### Carpet compatibility
+
+- `/log` subscriptions and the tab-list HUD show the world you are in.
+- `/player` fake players stay in the world where they were spawned.
+- Carpet rules are global: `/carpet` in any world changes the value for all worlds, and `setDefault` writes `main`'s `carpet.conf`. The same holds for Carpet TIS Addition and Carpet Extra rules.
+- Scarpet runs only in `main`.
+
+## Commands
+
+| Command | Permission | What it does |
+|---|---|---|
+| `/world create <name> [seed]` | op (level 2) | Creates a world. Without a seed, a random one is used; generator settings match `main`. |
+| `/world delete <name>` | op (level 2) | Sends the players in that world back to `main`, stops and saves the world, and deletes its folder. `main` cannot be deleted. |
+| `/world tp <name>` | everyone | Takes you to that world. If it is not running, it starts first; you stay where you are until it is ready. |
+| `/world list` | everyone | Lists all worlds, whether each is running, and how many players each has. |
+
+World names use `a-z`, `0-9`, `_` and `-`, up to 32 characters. `main` is reserved.
+
+## How worlds behave
+
+**Independent between worlds:**
+
+- tick state: `/tick` rate, freeze, step and sprint (`warp` in older Carpet);
+- player data: inventory, position, health, advancements and statistics;
+- save folder: `<level-name>/worlds/<name>/` is a complete vanilla save and can be opened on its own as a separate world.
+
+**Shared between worlds:**
+
+- ops, whitelist and bans (those of `main`); `/op`, `/ban` and similar commands work from any world;
+- datapacks: every world uses the packs enabled in `main`, and `/reload` in any world reloads every running world;
+- the server resource pack;
+- chat: messages reach players in every world. Messages from another world arrive as system messages, so they are not signed;
+- the tab list: it shows the players of all worlds.
+
+**Starting and stopping:**
+
+- A world starts when the first player enters it, and stops after it has been empty for 5 minutes.
+- Players log in to the world they were in when they left.
+- `/stop` in any world stops the whole server; every world is saved first.
+
+## Building
+
+```bash
+./gradlew build
+```
+
+## ToDo
+
+- [ ] Independent Carpet settings per world
+- [ ] "Freeze" a world's state after its players leave, instead of stopping it
