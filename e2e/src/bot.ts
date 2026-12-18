@@ -46,7 +46,11 @@ export async function playArrival(bot: Bot, destination: string, timeoutMs: numb
 }
 
 export function connect(options: { port: number; username: string; version: string }, beforeSpawn?: (bot: Bot) => void): Promise<BotSession> {
-  const bot = createBot({ host: 'localhost', port: options.port, username: options.username, version: options.version, auth: 'offline' });
+  // minecraft-data misdecodes protocol 766 recipes. The reload check only needs packet arrival.
+  const customPackets = options.version === '1.20.5' || options.version === '1.20.6'
+    ? { '1.20': { play: { toClient: { types: { packet_declare_recipes: 'restBuffer' } } } } }
+    : undefined;
+  const bot = createBot({ host: 'localhost', ...options, auth: 'offline', customPackets });
   beforeSpawn?.(bot);
   const ready = Promise.withResolvers<BotSession>();
   let spawned = false;
