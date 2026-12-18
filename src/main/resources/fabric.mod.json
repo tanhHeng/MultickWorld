@@ -5,7 +5,7 @@
   "name": "MultickWorld",
   "description": "Independent worlds, each with its own server thread and tick loop, on one server.",
   "authors": [],
-  "license": "All-Rights-Reserved",
+  "license": "LGPL-3.0-only",
   "environment": "server",
   "entrypoints": {
     "main": ["com.multickworld.MultickWorld"]
