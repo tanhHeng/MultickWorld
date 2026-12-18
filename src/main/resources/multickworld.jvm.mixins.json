@@ -4,7 +4,7 @@
   "package": "com.multickworld.jvm",
   "compatibilityLevel": "JAVA_${java_version}",
   "mixins": [
-    "RedStoneWireBlockMixin",
+    ${criterionProgress}"RedStoneWireBlockMixin",
     "CommandsMixin",
     "CommandSourceStackMixin",
     "MinecraftServerMixin",
