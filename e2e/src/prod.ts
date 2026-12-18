@@ -10,6 +10,7 @@ import type { ModSet, SaveLocation, ScenarioModule, ServerHandle } from './types
 
 const cacheDir = resolve(import.meta.dirname, '../.cache');
 const installerVersion = '1.1.2';
+const locale = ['-Duser.language=en', '-Duser.country=US'];
 // PaperMC's stable Velocity 4.3.1 build 45 supports the 1.21.11 protocol.
 const velocityJar = 'velocity-4.3.1-45.jar';
 const velocitySha256 = '0844bcabdcdb4f5b875906fd4c3365bc1bb76918e42bc595ed88ad195258dd75';
@@ -48,7 +49,7 @@ export default async function startProduction(repoRoot: string, runDir: string, 
     ...[FABRIC_API[mc]!, ...(modSet?.modrinth ?? [])].map((id) => installMod(id, modsDir)),
   ]);
   const systemProperties = Object.entries(scenario.systemProperties ?? {}).map(([key, value]) => `-Dmultickworld.${key}=${value}`);
-  const backend = await startServer(java, [...systemProperties, '-jar', launcher, 'nogui'], runDir, timeoutMs, /Done \(/);
+  const backend = await startServer(java, [...locale, ...systemProperties, '-jar', launcher, 'nogui'], runDir, timeoutMs, /Done \(/);
   if (!proxy) return backend;
 
   let velocity: ServerHandle;
@@ -80,7 +81,7 @@ export async function relaunchWithoutMod(repoRoot: string, runDir: string, mc: s
   await Promise.all((await readdir(modsDir)).filter((name) => name.startsWith('multickworld-'))
     .map((name) => rm(resolve(modsDir, name))));
   const saveArgs = save ? ['--universe', save.universe, '--world', save.world] : [];
-  return startServer(java, ['-jar', launcher, 'nogui', ...saveArgs], runDir, timeoutMs, /Done \(/);
+  return startServer(java, [...locale, '-jar', launcher, 'nogui', ...saveArgs], runDir, timeoutMs, /Done \(/);
 }
 
 function gradleProperty(properties: string, key: string): string {
