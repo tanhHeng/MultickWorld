@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import type { ServerHandle } from './types.ts';
 
 function offlineUuid(name: string): string {
@@ -43,7 +45,26 @@ export function startServer(command: string, args: readonly string[], cwd: strin
   const started = Promise.withResolvers<ServerHandle>();
   const exited = Promise.withResolvers<number | null>();
   const windows = process.platform === 'win32';
-  const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: !windows });
+  const child = spawn(command, args, { cwd, detached: !windows });
+  const replies = new EventEmitter();
+  const failCommands = (error: Error) => { replies.emit('failed', error); };
+  child.stdin.on('error', failCommands);
+  const consoleCommand = async (command: string, expect: RegExp, timeoutMs = 10_000): Promise<string> => {
+    if (!child.stdin.writable) throw new Error(`Server stdin closed before console command ${command}`);
+    const reply = Promise.withResolvers<string>();
+    const match = (line: string) => { if (expect.test(line)) reply.resolve(line); };
+    const timeout = setTimeout(() => reply.reject(new Error(`Timed out waiting for ${expect} after console command ${command}`)), timeoutMs);
+    replies.on('line', match);
+    replies.on('failed', reply.reject);
+    try {
+      child.stdin.write(`${command}\n`, error => { if (error) failCommands(error); });
+      return await reply.promise;
+    } finally {
+      clearTimeout(timeout);
+      replies.off('line', match);
+      replies.off('failed', reply.reject);
+    }
+  };
   let settled = false;
   const kill = (): void => {
     if (child.exitCode === null && child.signalCode === null) killTree(child.pid);
@@ -59,14 +80,16 @@ export function startServer(command: string, args: readonly string[], cwd: strin
     let output = '';
     return (chunk) => {
       stream.write(chunk);
-      if (settled) return;
       output += chunk.toString();
       const lines = output.split(/\r?\n/);
       output = lines.pop() ?? '';
-      if (lines.some((line) => ready.test(line))) {
+      if (settled) {
+        if (!replies.listenerCount('line')) return;
+        for (const line of lines) replies.emit('line', stripVTControlCharacters(line));
+      } else if (lines.some((line) => ready.test(line))) {
         settled = true;
         clearTimeout(timer);
-        started.resolve({ exited: exited.promise, kill });
+        started.resolve({ consoleCommand, exited: exited.promise, kill });
       }
     };
   };
@@ -75,6 +98,7 @@ export function startServer(command: string, args: readonly string[], cwd: strin
   const timer = setTimeout(() => fail(new Error(`Server did not start within ${timeoutMs} ms`)), timeoutMs);
   child.once('error', fail);
   child.once('close', (code) => {
+    failCommands(new Error(`Server exited with code ${code} before replying to a console command`));
     exited.resolve(code);
     fail(new Error(`Server exited before startup with code ${code}`));
   });

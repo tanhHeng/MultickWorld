@@ -62,6 +62,7 @@ export default async function startProduction(repoRoot: string, runDir: string, 
   }
   void velocity.exited.then(backend.kill);
   return {
+    consoleCommand: backend.consoleCommand,
     kill: backend.kill,
     exited: backend.exited.then(async (status) => {
       velocity.kill();

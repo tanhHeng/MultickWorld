@@ -10,13 +10,17 @@ export interface BotSession {
 }
 
 export interface ServerHandle {
-  /** Settles with the Gradle process exit code once it exits. */
+  /** Sends a console command and returns the first matching output line (default timeout 10 s). */
+  consoleCommand(command: string, expect: RegExp, timeoutMs?: number): Promise<string>;
+  /** Settles with the backend process exit code once it exits. */
   readonly exited: Promise<number | null>;
   /** Kills the whole process tree, including the forked server JVM. */
   kill(): void;
 }
 
 export interface ScenarioContext {
+  readonly consoleCommand: ServerHandle['consoleCommand'];
+  readonly exited: ServerHandle['exited'];
   readonly mc: string;
   readonly playSwitch: boolean;
   readonly carpetTick: boolean;
@@ -25,7 +29,7 @@ export interface ScenarioContext {
   readonly logFile: string;
   /** Bots connect through Velocity, which in offline mode rejects a second login itself before the server sees it. */
   readonly proxy: boolean;
-  /** Connects a bot; `username` must be listed in the scenario module's `users`. */
+  /** Connects a bot; names outside the scenario's `users` list are not operators. */
   connect(username: string, beforeSpawn?: (bot: Bot) => void): Promise<BotSession>;
   /**
    * `--prod` without Velocity only: stops the server, removes MultickWorld from `mods/` and starts it again on the same run dir;
@@ -42,7 +46,7 @@ export interface SaveLocation {
 
 /** Shape of every module in `src/scenarios/`. */
 export interface ScenarioModule {
-  /** Offline usernames the scenario connects with; all are opped at level 4 before the server starts. */
+  /** Offline usernames opped at level 4. Scenarios without an operator must stop the server themselves. */
   readonly users: readonly string[];
   /** `multickworld.<key>` JVM system properties for the server run, e.g. `{ idleStopSeconds: '10' }`. */
   readonly systemProperties?: Readonly<Record<string, string>>;

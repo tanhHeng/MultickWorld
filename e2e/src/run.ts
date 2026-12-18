@@ -49,6 +49,8 @@ async function run(): Promise<void> {
     : await startDev(mc, runDir, port, imported);
   try {
     const context: ScenarioContext = {
+      get consoleCommand() { return server.consoleCommand; },
+      get exited() { return server.exited; },
       mc,
       playSwitch: mc.localeCompare('1.20.2', 'en', { numeric: true }) < 0,
       carpetTick,
@@ -64,7 +66,12 @@ async function run(): Promise<void> {
     };
     await imported.default(context);
   } finally {
-    await stopServer(server, port, imported.users[0]!, version);
+    if (imported.users.length) {
+      await stopServer(server, port, imported.users[0]!, version);
+    } else {
+      server.kill();
+      await server.exited;
+    }
   }
 }
 
