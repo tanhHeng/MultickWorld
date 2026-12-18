@@ -6,6 +6,8 @@ export const FABRIC_API: Readonly<Record<string, string>> = {
   '1.19.4': 'nyAmoHlr', // 0.87.2+1.19.4
   '1.20.1': 'yrEIcolH', // 0.92.13+1.20.1
   '1.20.4': 'BPX6fK06', // 0.97.3+1.20.4
+  '1.20.5': 'GCdY4I8I', // 0.97.8+1.20.5
+  '1.20.6': 'ocg4hG3t', // 0.100.8+1.20.6
   '1.21.1': 'xAFIszFy', // 0.116.19+1.21.1
   '1.21.11': 'aBAd8A8F', // 0.141.7+1.21.11
 };
@@ -21,6 +23,12 @@ const via1211 = ['6DgogkJ3', 'zoVIpmI5'];
 const proxy1211 = ['KqB3UA0q'];
 const carpet1211 = ['f2mvlGrg', 'XyWHkJhn', '8gEVsK18'];
 const perf1211 = ['N08Z8wog', 'TlEKu1KW'];
+
+// ViaFabric 0.4.22+204 embeds ViaVersion 5.13.1-SNAPSHOT; ViaBackwards 5.13.0 is the nearest lower published build.
+const via1206 = ['xTJUqEnN', 'jY013QYE'];
+const proxy1206 = ['pKclvAHk']; // v2.8.0 lists only 1.20.5 on Modrinth but declares >=1.20.5 in the jar
+const carpet1206 = ['iImwtlTX', 'dbaaMsUu', 'K5R1RGk8']; // 1.4.141, v1.85.1-mc1.20.6, 1.4.141
+const perf1206 = ['5a3sPIH2', 'M2wFeOMo']; // mc1.20.6-0.12.5, v0.8.882-mc1.20.6-fabric
 
 // The newest ViaFabric declaring 1.20.4 is 0.4.17+102 (embeds ViaVersion 5.2.2-SNAPSHOT); ViaBackwards 5.2.2-SNAPSHOT+391.
 const via1204 = ['YVYkific', 'j6iOCThY'];
@@ -86,6 +94,18 @@ export const MOD_SETS: Readonly<Record<string, Readonly<Record<string, ModSet>>>
     perf: { modrinth: perf1204 },
     luckperms: { modrinth: ['42RCP8I8'] }, // 5.4.113
     all: { modrinth: [...via1204, ...proxy1204, ...carpet1204, ...perf1204], velocity: true },
+  },
+  '1.20.5': {
+    // Carpet Extra requires Carpet 1.4.141, which is unavailable on 1.20.5.
+    carpet: { modrinth: ['xjxZEiKl', 'dbaaMsUu'] }, // 1.4.140, v1.85.1-mc1.20.6
+  },
+  '1.20.6': {
+    via: { modrinth: via1206 },
+    proxy: { modrinth: proxy1206, velocity: true },
+    carpet: { modrinth: carpet1206 },
+    perf: { modrinth: perf1206 },
+    luckperms: { modrinth: ['BrZOYzp6'] }, // 5.4.125
+    all: { modrinth: [...via1206, ...proxy1206, ...carpet1206, ...perf1206], velocity: true },
   },
   '1.21.1': {
     via: { modrinth: via1211 },
