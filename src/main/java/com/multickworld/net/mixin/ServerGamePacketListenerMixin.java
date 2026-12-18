@@ -4,7 +4,7 @@ import com.multickworld.net.Handoff;
 import com.multickworld.social.Presence;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.network.Connection;
-//? if >=1.20.5 {
+//? if >=1.21 {
 import net.minecraft.network.DisconnectionDetails;
 //?}
 import net.minecraft.network.chat.Component;
@@ -279,7 +279,7 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
     //?}
 
     @Inject(method = "onDisconnect", at = @At("RETURN"))
-    //? if >=1.20.5 {
+    //? if >=1.21 {
     private void multickworld$finishDisconnectedMove(DisconnectionDetails details, CallbackInfo ci) {
     //?} else {
     /*private void multickworld$finishDisconnectedMove(Component reason, CallbackInfo ci) {

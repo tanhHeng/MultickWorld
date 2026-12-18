@@ -452,7 +452,7 @@ public final class ChildServer extends MinecraftServer {
     }
     *///?}
 
-    //? if >=1.20.5 {
+    //? if >=1.21 {
     @Override public Path getServerDirectory() { return getWorldPath(LevelResource.ROOT); }
     //?} else {
     /*@Override public java.io.File getServerDirectory() { return getWorldPath(LevelResource.ROOT).toFile(); }

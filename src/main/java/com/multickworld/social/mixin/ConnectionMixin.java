@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Connection.class)
 abstract class ConnectionMixin {
     @Inject(method = "handleDisconnection", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
-            //? if >=1.20.5 {
+            //? if >=1.21 {
             target = "Lnet/minecraft/network/PacketListener;onDisconnect(Lnet/minecraft/network/DisconnectionDetails;)V"))
             //?} else {
             /*target = "Lnet/minecraft/network/PacketListener;onDisconnect(Lnet/minecraft/network/chat/Component;)V"))
