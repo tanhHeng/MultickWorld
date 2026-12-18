@@ -25,7 +25,8 @@ function backendJava(mc: string): string {
 export default async function startProduction(repoRoot: string, runDir: string, mc: string, port: number,
   scenario: ScenarioModule, modSet: ModSet | undefined, timeoutMs: number): Promise<ServerHandle> {
   const java = backendJava(mc);
-  const args = [`:${mc}:build`, '--console=plain'];
+  const target = mc === '1.20.5' ? '1.20.6' : mc;
+  const args = [`:${target}:build`, '--console=plain'];
   const build = process.platform === 'win32'
     ? spawn('cmd.exe', ['/d', '/s', '/c', `gradlew.bat ${args.join(' ')}`], { cwd: repoRoot, stdio: 'inherit' })
     : spawn('./gradlew', args, { cwd: repoRoot, stdio: 'inherit' });
@@ -34,7 +35,7 @@ export default async function startProduction(repoRoot: string, runDir: string, 
 
   const properties = await readFile(resolve(repoRoot, 'gradle.properties'), 'utf8');
   const loader = gradleProperty(properties, 'loader_version');
-  const mod = `multickworld-${gradleProperty(properties, 'mod_version')}+${mc}.jar`;
+  const mod = `multickworld-${gradleProperty(properties, 'mod_version')}+${target}.jar`;
   const backendPort = modSet?.velocity ? port + 1 : port;
   const modsDir = resolve(runDir, 'mods');
   await prepareRunDir(runDir, backendPort, scenario.users);
@@ -45,7 +46,7 @@ export default async function startProduction(repoRoot: string, runDir: string, 
   const [launcher, proxy] = await Promise.all([
     fabricLauncher(mc, loader),
     modSet?.velocity ? prepareVelocity(runDir, port, backendPort, mc) : undefined,
-    copyFile(resolve(repoRoot, 'versions', mc, 'build/libs', mod), resolve(modsDir, mod)),
+    copyFile(resolve(repoRoot, 'versions', target, 'build/libs', mod), resolve(modsDir, mod)),
     ...[FABRIC_API[mc]!, ...(modSet?.modrinth ?? [])].map((id) => installMod(id, modsDir)),
   ]);
   const systemProperties = Object.entries(scenario.systemProperties ?? {}).map(([key, value]) => `-Dmultickworld.${key}=${value}`);
