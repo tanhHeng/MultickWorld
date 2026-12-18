@@ -2,6 +2,7 @@ import { playArrival, playerLoaded } from '../bot.ts';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { BotSession, ScenarioContext } from '../types.ts';
 
@@ -69,6 +70,17 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
       await moving.command('world tp alpha', /^You are already in world alpha$/);
     });
     await step('alpha saw the global pushLimit', () => moving.command('carpet pushLimit', pushLimit));
+    await step('alpha changed the global pushLimit', async () => {
+      await moving.command('carpet pushLimit 124', /^pushLimit: 124,/);
+      await main.command('carpet pushLimit', /^[Cc]urrent value: 124 \(modified value\)$/);
+    });
+    await step('alpha setDefault wrote main carpet.conf', async () => {
+      await moving.command('carpet setDefault pushLimit 123', /^Rule pushLimit will now default to 123$/);
+      await main.command('carpet pushLimit', pushLimit);
+      const save = resolve(ctx.logFile, '../..', 'world');
+      assert.match(await readFile(resolve(save, 'carpet.conf'), 'utf8'), /^pushLimit 123$/m);
+      await assert.rejects(readFile(resolve(save, 'worlds/alpha/carpet.conf')), { code: 'ENOENT' });
+    });
     await step('alpha rejected Scarpet', async () => {
       const reply = await moving.command('script run 1+1', /^Scarpet runs only in world main$|^\s*= 2\s+\(/);
       assert.equal(reply, 'Scarpet runs only in world main');
