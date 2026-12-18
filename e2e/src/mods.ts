@@ -52,6 +52,7 @@ export const MOD_SETS: Readonly<Record<string, Readonly<Record<string, ModSet>>>
     proxy: { modrinth: proxy1171, velocity: true },
     carpet: { modrinth: carpet1171 },
     perf: { modrinth: perf1171 },
+    luckperms: { modrinth: ['wEWhExS3'] }, // 5.3.84
     all: { modrinth: [...via, ...proxy1171, ...carpet1171, ...perf1171], velocity: true },
   },
   '1.18.2': {
@@ -59,6 +60,7 @@ export const MOD_SETS: Readonly<Record<string, Readonly<Record<string, ModSet>>>
     proxy: { modrinth: proxy1182, velocity: true },
     carpet: { modrinth: carpet1182 },
     perf: { modrinth: perf1182 },
+    luckperms: { modrinth: ['NbRSaDd7'] }, // 5.3.86
     all: { modrinth: [...via, ...proxy1182, ...carpet1182, ...perf1182], velocity: true },
   },
   '1.19.4': {
@@ -66,6 +68,7 @@ export const MOD_SETS: Readonly<Record<string, Readonly<Record<string, ModSet>>>
     proxy: { modrinth: proxy1194, velocity: true },
     carpet: { modrinth: carpet1194 },
     perf: { modrinth: perf1194 },
+    luckperms: { modrinth: ['Ws97yOyp'] }, // 5.4.66
     all: { modrinth: [...via, ...proxy1194, ...carpet1194, ...perf1194], velocity: true },
   },
   '1.20.1': {
@@ -73,6 +76,7 @@ export const MOD_SETS: Readonly<Record<string, Readonly<Record<string, ModSet>>>
     proxy: { modrinth: proxy1201, velocity: true },
     carpet: { modrinth: carpet1201 },
     perf: { modrinth: perf1201 },
+    luckperms: { modrinth: ['7PNj6nCm'] }, // 5.4.102
     all: { modrinth: [...via1201, ...proxy1201, ...carpet1201, ...perf1201], velocity: true },
   },
   '1.20.4': {
@@ -80,6 +84,7 @@ export const MOD_SETS: Readonly<Record<string, Readonly<Record<string, ModSet>>>
     proxy: { modrinth: proxy1204, velocity: true },
     carpet: { modrinth: carpet1204 },
     perf: { modrinth: perf1204 },
+    luckperms: { modrinth: ['42RCP8I8'] }, // 5.4.113
     all: { modrinth: [...via1204, ...proxy1204, ...carpet1204, ...perf1204], velocity: true },
   },
   '1.21.1': {
@@ -87,6 +92,7 @@ export const MOD_SETS: Readonly<Record<string, Readonly<Record<string, ModSet>>>
     proxy: { modrinth: proxy1211, velocity: true },
     carpet: { modrinth: carpet1211 },
     perf: { modrinth: perf1211 },
+    luckperms: { modrinth: ['l47d4ZWk'] }, // 5.4.140
     all: { modrinth: [...via1211, ...proxy1211, ...carpet1211, ...perf1211], velocity: true },
   },
   '1.21.11': {
@@ -94,6 +100,7 @@ export const MOD_SETS: Readonly<Record<string, Readonly<Record<string, ModSet>>>
     proxy: { modrinth: proxy, velocity: true },
     carpet: { modrinth: carpet },
     perf: { modrinth: perf },
+    luckperms: { modrinth: ['CzCJJMuo'] }, // 5.5.21
     all: { modrinth: [...via, ...proxy, ...carpet, ...perf], velocity: true },
   },
 };

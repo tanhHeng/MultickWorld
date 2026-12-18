@@ -1,3 +1,4 @@
+import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
@@ -44,6 +45,12 @@ async function run(): Promise<void> {
   if (modSet?.velocity && port === 65535) throw new Error('Velocity requires a backend port at --port + 1');
   const imported = await import(`./scenarios/${scenario}.ts`) as ScenarioModule;
   const runDir = resolve(repoRoot, 'versions', mc, prod ? 'run-prod' : 'run');
+  if (mods === 'luckperms') {
+    // LuckPerms 5.3 leaves a non-daemon HTTP/2 writer running after downloading translations.
+    const config = resolve(runDir, 'config/luckperms');
+    await mkdir(config, { recursive: true });
+    await writeFile(resolve(config, 'luckperms.conf'), 'auto-install-translations = false\n');
+  }
   let server = prod
     ? await startProduction(repoRoot, runDir, mc, port, imported, modSet, startupTimeout)
     : await startDev(mc, runDir, port, imported);
