@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.multickworld.compat.worldedit",
+  "compatibilityLevel": "JAVA_${java_version}",
+  "plugin": "com.multickworld.compat.worldedit.WorldEditCompatMixinPlugin",
+  "mixins": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
