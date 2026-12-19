@@ -4,7 +4,7 @@
   "package": "com.multickworld.net.mixin",
   "compatibilityLevel": "JAVA_${java_version}",
   "mixins": [
-    ${queuedDispatch}"PlayerListMixin",
+    ${queuedDispatch}${clientLanguage}"PlayerListMixin",
     "ServerConnectionListenerMixin",
     "ServerGamePacketListenerMixin",
     "ServerLoginPacketListenerMixin"

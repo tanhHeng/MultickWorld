@@ -10,7 +10,7 @@ public record WorldName(String value) {
     /** @throws WorldException if {@code value} is not 1-32 characters of {@code a-z 0-9 _ -} */
     public WorldName {
         if (!VALID.matcher(value).matches()) {
-            throw new WorldException("Invalid world name '" + value + "': use 1-32 characters of a-z, 0-9, _ and -");
+            throw new WorldException("multickworld.error.invalid_name", value);
         }
     }
 

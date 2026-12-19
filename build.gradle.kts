@@ -61,6 +61,7 @@ tasks.processResources {
         "fabric_api_id" to prop("fabric_api_id"),
         "criterionProgress" to if (stonecutter.eval(mcVersion, "<1.20.2")) "\"CriterionProgressMixin\", " else "",
         "tickNextTickData" to if (stonecutter.eval(mcVersion, "<1.18")) "\"TickNextTickDataMixin\", " else "",
+        "clientLanguage" to if (stonecutter.eval(mcVersion, "<1.20.2")) "\"ServerPlayerMixin\", " else "",
         "queuedDispatch" to if (stonecutter.eval(mcVersion, "<1.19")) "\"PacketUtilsMixin\", " else "",
         "worldResources" to if (stonecutter.eval(mcVersion, "<1.18")) "\"TagManagerMixin\", \"TagFactoryImplMixin\""
             else "\"ReloadableServerResourcesAccessor\", \"WorldLoaderMixin\"",

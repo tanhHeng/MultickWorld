@@ -7,7 +7,7 @@ export const users = ['mw_life'];
 export const systemProperties = { idleStopSeconds: '10' };
 
 const gameTime = /^The time is \d+$/;
-const listRow = /^[a-z0-9_-]+ \((?:stopped|running, \d+ player\(s\))\)$/;
+const listRow = /^● [a-z0-9_-]+ · (?:stopped|running · \d+ online)$/;
 
 async function worldList(session: BotSession): Promise<string[]> {
   const lines: string[] = [];
@@ -69,9 +69,9 @@ async function createAlpha(session: BotSession): Promise<number> {
 export default async function lifecycle(ctx: ScenarioContext): Promise<void> {
   const session = await ctx.connect(users[0]!);
   try {
-    assert.deepEqual(await worldList(session), ['main (running, 1 player(s))']);
+    assert.deepEqual(await worldList(session), ['● main · running · 1 online']);
     const createdAt = await createAlpha(session);
-    assert.deepEqual(await worldList(session), ['main (running, 1 player(s))', 'alpha (running, 0 player(s))']);
+    assert.deepEqual(await worldList(session), ['● main · running · 1 online', '● alpha · running · 0 online']);
     await session.command('world create alpha', /^World alpha already exists$/);
     await session.command('world create Bad', /^Invalid world name 'Bad': use 1-32 characters of a-z, 0-9, _ and -$/);
     await session.command('world delete main', /^World main cannot be deleted$/);
@@ -79,21 +79,21 @@ export default async function lifecycle(ctx: ScenarioContext): Promise<void> {
 
     let idleMs: number;
     while (true) {
-      const stopped = (await worldList(session)).includes('alpha (stopped)');
+      const stopped = (await worldList(session)).includes('● alpha · stopped');
       idleMs = performance.now() - createdAt;
       assert.ok(idleMs <= 30_000, 'Alpha did not stop within 30 s');
       if (stopped) break;
       await sleep(250);
     }
     assert.ok(idleMs >= 10_000, `Alpha stopped after only ${Math.round(idleMs)} ms`);
-    console.log(`alpha (stopped) after ${Math.round(idleMs)} ms`);
+    console.log(`● alpha · stopped after ${Math.round(idleMs)} ms`);
 
     session.bot.chat('/world create beta');
     console.log(await session.command('world delete beta', /^Deleted world beta$/, 30_000));
-    assert.deepEqual(await worldList(session), ['main (running, 1 player(s))', 'alpha (stopped)']);
+    assert.deepEqual(await worldList(session), ['● main · running · 1 online', '● alpha · stopped']);
     console.log(await session.command('world delete alpha', /^Deleted world alpha$/));
     console.log(await session.command('world create gamma', /^Created world gamma$/, 30_000));
-    assert.deepEqual(await worldList(session), ['main (running, 1 player(s))', 'gamma (running, 0 player(s))']);
+    assert.deepEqual(await worldList(session), ['● main · running · 1 online', '● gamma · running · 0 online']);
     // ViaFabric tears down the JVM-wide ViaVersion manager on halt; three child stops must leave it running.
     assert.doesNotMatch(await readFile(ctx.logFile, 'utf8'), /ViaVersion has been disabled/);
   } finally {

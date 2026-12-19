@@ -149,7 +149,7 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
       await hudTps(moving, 8.5, 10, 'mw_mover HUD did not switch back to alpha at 10 TPS');
     });
     await step('L2 alpha restored 20 TPS', () => moving.command('tick rate 20', rateReply(20)));
-    const alphaPlayers = /^alpha \(running, (\d+) player\(s\)\)$/;
+    const alphaPlayers = /^● alpha · running · (\d+) online$/;
     async function expectAlphaPlayers(expected: string, message: string) {
       await waitFor(async () => (await main.command('world list', alphaPlayers)).match(alphaPlayers)?.[1] === expected, message);
     }
@@ -335,7 +335,7 @@ export default async function carpet(ctx: ScenarioContext): Promise<void> {
         assert.ok(!listed, `mw_stop remained in ${observer}'s tab after deletion`);
         assert.deepEqual(messages, ['mw_stop left the game'], `${observer} saw unexpected deletion messages`);
       }
-      await main.command('world list', /^main \(running, 2 player\(s\)\)$/);
+      await main.command('world list', /^● main · running · 2 online$/);
     });
     await step('K5 real account logged in after deletion', async () => {
       assert.ok(deleted, 'Cannot test login before deletion completes');

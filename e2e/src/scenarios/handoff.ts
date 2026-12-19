@@ -234,7 +234,7 @@ export default async function handoff(ctx: ScenarioContext): Promise<void> {
 
     await disconnect();
     const deadline = performance.now() + 30_000;
-    while (await watch.command('world list', /^alpha \((?:stopped|running, \d+ player\(s\))\)$/) !== 'alpha (stopped)') {
+    while (await watch.command('world list', /^● alpha · (?:stopped|running · \d+ online)$/) !== '● alpha · stopped') {
       assert.ok(performance.now() < deadline, 'Alpha did not stop within 30 s');
       await sleep(250);
     }

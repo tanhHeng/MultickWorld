@@ -1,6 +1,7 @@
 package com.multickworld.net;
 
 import com.multickworld.social.Presence;
+import com.multickworld.text.Messages;
 import com.multickworld.world.WorldManager;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -8,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Consumer;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 //? if >=1.20.5 {
@@ -17,6 +19,7 @@ import net.minecraft.network.protocol.configuration.ConfigurationProtocols;
 import net.minecraft.network.protocol.configuration.ServerboundFinishConfigurationPacket;
 //?} else {
 /*import com.mojang.authlib.GameProfile;
+import com.multickworld.text.ClientLanguage;
 import net.minecraft.network.protocol.game.ClientboundDisconnectPacket;
 *///?}
 import net.minecraft.server.MinecraftServer;
@@ -78,19 +81,25 @@ public final class Handoff {
         claim(destination, connection, cookie, null, () -> {
             if (destination == worlds.main()) closeUnclaimed(connection);
             else claimMain(worlds.main(), connection, cookie,
-                    //? if >=1.19 {
-                    Component.literal("World " + worlds.nameOf(destination) + " is no longer running"));
-                    //?} else {
-                    /*new net.minecraft.network.chat.TextComponent("World " + worlds.nameOf(destination) + " is no longer running"));
-                    *///?}
+                    player -> notifyPlayer(player, "multickworld.world.no_longer_running", worlds.nameOf(destination)));
         });
     }
 
-    static void claimMain(MinecraftServer main, Connection connection, CommonListenerCookie cookie, Component message) {
+    static void notifyPlayer(ServerPlayer player, String key, com.multickworld.world.WorldName world) {
+        Messages.message(Messages.language(player), key, world).ifPresent(line -> {
+            //? if >=1.19 {
+            player.sendSystemMessage(line);
+            //?} else {
+            /*player.sendMessage(line, net.minecraft.Util.NIL_UUID);
+            *///?}
+        });
+    }
+
+    static void claimMain(MinecraftServer main, Connection connection, CommonListenerCookie cookie, Consumer<ServerPlayer> message) {
         claim(main, connection, cookie, message, () -> closeUnclaimed(connection));
     }
 
-    static void claim(MinecraftServer server, Connection connection, CommonListenerCookie cookie, Component message, Runnable rejected) {
+    static void claim(MinecraftServer server, Connection connection, CommonListenerCookie cookie, Consumer<ServerPlayer> message, Runnable rejected) {
         new Claim(server, connection, cookie, message, rejected).schedule();
     }
 
@@ -143,7 +152,7 @@ public final class Handoff {
     }
 
     private record Claim(MinecraftServer server, Connection connection, CommonListenerCookie cookie,
-                         Component message, Runnable rejected) implements Runnable {
+                         Consumer<ServerPlayer> message, Runnable rejected) implements Runnable {
         private void schedule() {
             boolean accepting;
             synchronized (QUEUED) {
@@ -195,7 +204,7 @@ public final class Handoff {
                             //?} else {
                             /*ServerPlayer player = server.getPlayerList().getPlayer(cookie.gameProfile().getId());
                             *///?}
-                            if (player != null && connection.getPacketListener() == player.connection) player.sendSystemMessage(message);
+                            if (player != null && connection.getPacketListener() == player.connection) message.accept(player);
                         }
                     };
             //? if >=1.20.5 {
@@ -236,6 +245,9 @@ public final class Handoff {
             ServerPlayer player;
             try {
                 player = new ServerPlayer(server, server.overworld(), profile);
+                if (previous instanceof ServerGamePacketListenerImpl old) {
+                    ((ClientLanguage) player).multickworld$language(Messages.language(old.player));
+                }
                 list.placeNewPlayer(connection, player);
                 if (previous instanceof ServerGamePacketListenerImpl old) {
                     player.latency = old.player.latency;
@@ -244,11 +256,7 @@ public final class Handoff {
                     player.connection.keepAliveTime = old.keepAliveTime;
                 }
                 if (cookie.opening() == null) LoginRouter.placed(server, player);
-                *///?}
-                //? if <1.19 {
-                /*if (message != null) player.sendMessage(message, net.minecraft.Util.NIL_UUID);
-                *///?} else if <1.20.2 {
-                /*if (message != null) player.sendSystemMessage(message);
+                if (message != null) message.accept(player);
                 *///?}
                 //? if <1.18 {
                 /*server.getConnection().connections.add(connection);

@@ -129,7 +129,7 @@ public final class WorldManager {
         } catch (NoSuchFileException absent) {
             return statuses;
         } catch (IOException failure) {
-            throw new WorldException("Could not list worlds: " + failure.getMessage(), failure);
+            throw new WorldException(failure, "multickworld.error.list_failed", String.valueOf(failure.getMessage()));
         }
         return statuses;
     }
@@ -141,15 +141,15 @@ public final class WorldManager {
      */
     public synchronized CompletableFuture<MinecraftServer> open(WorldName name) {
         if (name.isMain()) return CompletableFuture.completedFuture(main);
-        if (deletions.containsKey(name)) return refused(name, "is being deleted");
-        if (shuttingDown) return refused(name, "cannot start while the server is stopping");
+        if (deletions.containsKey(name)) return refused(name, "multickworld.error.being_deleted");
+        if (shuttingDown) return refused(name, "multickworld.error.stopping_start");
         Run run = runs.get(name);
         if (running(run)) {
             run.idleSince = 0;
             return CompletableFuture.completedFuture(run.child);
         }
         if (run != null && run.child == null) return run.ready;
-        if (run == null && !exists(name)) return refused(name, "does not exist");
+        if (run == null && !exists(name)) return refused(name, "multickworld.error.not_found");
         return start(name, false, OptionalLong.empty(), run);
     }
 
@@ -158,9 +158,9 @@ public final class WorldManager {
      * Fails with {@link WorldException} if {@code name} is main or already exists.
      */
     public synchronized CompletableFuture<MinecraftServer> create(WorldName name, OptionalLong seed) {
-        if (deletions.containsKey(name)) return refused(name, "is being deleted");
-        if (name.isMain() || runs.containsKey(name) || exists(name)) return refused(name, "already exists");
-        if (shuttingDown) return refused(name, "cannot start while the server is stopping");
+        if (deletions.containsKey(name)) return refused(name, "multickworld.error.being_deleted");
+        if (name.isMain() || runs.containsKey(name) || exists(name)) return refused(name, "multickworld.error.exists");
+        if (shuttingDown) return refused(name, "multickworld.error.stopping_start");
         return start(name, true, seed, null);
     }
 
@@ -169,23 +169,23 @@ public final class WorldManager {
      * Fails with {@link WorldException} if {@code name} is main or does not exist.
      */
     public synchronized CompletableFuture<Void> delete(WorldName name) {
-        if (name.isMain()) return refused(name, "cannot be deleted");
+        if (name.isMain()) return refused(name, "multickworld.error.main_not_deletable");
         CompletableFuture<Void> deleted = deletions.get(name);
         if (deleted != null) return deleted;
         Run run = runs.get(name);
-        if (run == null && !exists(name)) return refused(name, "does not exist");
-        if (shuttingDown) return refused(name, "cannot be deleted while the server is stopping");
+        if (run == null && !exists(name)) return refused(name, "multickworld.error.not_found");
+        if (shuttingDown) return refused(name, "multickworld.error.stopping_delete");
 
         var result = new CompletableFuture<Void>();
         deletions.put(name, result);
         var stopped = run == null ? CompletableFuture.<Void>completedFuture(null)
                 : run.ready.handle((server, failure) -> server).thenComposeAsync(server -> evictAndStop(run, server));
         stopped.thenRunAsync(() -> {
-            if (!exists(name)) throw new WorldException("World " + name + " does not exist");
+            if (!exists(name)) throw new WorldException("multickworld.error.not_found", name);
             try {
                 FileUtils.deleteDirectory(root.resolve(name.value()).toFile());
             } catch (IOException failure) {
-                throw new WorldException("World " + name + " failed to delete: " + failure.getMessage(), failure);
+                throw new WorldException(failure, "multickworld.error.delete_failed", name, String.valueOf(failure.getMessage()));
             }
             MultickWorld.LOGGER.info("World {} deleted", name);
         }).whenComplete((unused, failure) -> {
@@ -194,7 +194,7 @@ public final class WorldManager {
             else {
                 Throwable cause = unwrap(failure);
                 result.completeExceptionally(cause instanceof WorldException ? cause
-                        : new WorldException("World " + name + " failed to delete: " + cause.getMessage(), cause));
+                        : new WorldException(cause, "multickworld.error.delete_failed", name, String.valueOf(cause.getMessage())));
             }
         });
         return result;
@@ -208,8 +208,8 @@ public final class WorldManager {
         return run != null && run.child != null && run.child.isRunning();
     }
 
-    private static <T> CompletableFuture<T> refused(WorldName name, String reason) {
-        return CompletableFuture.failedFuture(new WorldException("World " + name + " " + reason));
+    private static <T> CompletableFuture<T> refused(WorldName name, String key) {
+        return CompletableFuture.failedFuture(new WorldException(key, name));
     }
 
     private static Throwable unwrap(Throwable failure) {
@@ -249,7 +249,7 @@ public final class WorldManager {
         synchronized (this) { runs.remove(name, run); }
         if (!run.ready.isDone()) {
             Throwable cause = unwrap(failure);
-            run.ready.completeExceptionally(new WorldException("World " + name + " failed to start: " + cause.getMessage(), cause));
+            run.ready.completeExceptionally(new WorldException(cause, "multickworld.error.start_failed", name, String.valueOf(cause.getMessage())));
         }
         run.stopped.complete(null);
     }

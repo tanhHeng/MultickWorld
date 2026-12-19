@@ -4,7 +4,6 @@ import com.multickworld.world.WorldManager;
 import java.util.concurrent.RejectedExecutionException;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -60,7 +59,7 @@ public final class LoginRouter {
                         if (!main.isSameThread() || !connection.isConnected()) return;
                         connections.remove(connection);
                         Runnable fallback = () -> Handoff.claimMain(main, connection, cookie,
-                                Component.literal("World " + world + " is unavailable, joined main"));
+                                player -> Handoff.notifyPlayer(player, "multickworld.world.unavailable", world));
                         if (failure == null) Handoff.claim(destination, connection, cookie, null, fallback);
                         else fallback.run();
                     });
@@ -93,23 +92,12 @@ public final class LoginRouter {
             return;
         }
         var opening = WorldManager.get().open(world);
-        *///?}
-        //? if <1.19 {
-        /*var unavailable = new net.minecraft.network.chat.TextComponent("World " + world + " is unavailable, joined main");
-        *///?} else if <1.20.2 {
-        /*var unavailable = Component.literal("World " + world + " is unavailable, joined main");
-        *///?}
-        //? if <1.20.2 {
-        /*if (!opening.isDone()) {
+        java.util.function.Consumer<ServerPlayer> unavailable = player ->
+                Handoff.notifyPlayer(player, "multickworld.world.unavailable", world);
+        if (!opening.isDone()) {
             Handoff.claimMain(main, connection, new CommonListenerCookie(profile, opening),
-                    *///?}
-                    //? if <1.19 {
-                    /*new net.minecraft.network.chat.TextComponent("World " + world + " is starting..."));
-                    *///?} else if <1.20.2 {
-                    /*Component.literal("World " + world + " is starting..."));
-                    *///?}
-                    //? if <1.20.2 {
-        /*} else if (opening.isCompletedExceptionally()) {
+                    player -> Handoff.notifyPlayer(player, "multickworld.world.starting", world));
+        } else if (opening.isCompletedExceptionally()) {
             Handoff.claimMain(main, connection, cookie, unavailable);
         } else {
             Handoff.claim(opening.join(), connection, cookie, null,
@@ -134,14 +122,8 @@ public final class LoginRouter {
             /*if (failure == null) Handoff.move(player, destination);
             else {
                 placed(main, player);
-                *///?}
-                //? if <1.19 {
-                /*player.sendMessage(new net.minecraft.network.chat.TextComponent("World " + world + " is unavailable, joined main"), net.minecraft.Util.NIL_UUID);
-                *///?} else if <1.20.2 {
-                /*player.sendSystemMessage(Component.literal("World " + world + " is unavailable, joined main"));
-                *///?}
-                //? if <1.20.2 {
-            /*}
+                Handoff.notifyPlayer(player, "multickworld.world.unavailable", world);
+            }
         }));
     }
     *///?}

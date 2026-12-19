@@ -1,15 +1,16 @@
 package com.multickworld.social;
 
+import com.multickworld.text.Messages;
 import com.multickworld.world.WorldManager;
 import java.util.concurrent.RejectedExecutionException;
-import net.minecraft.ChatFormatting;
+import java.util.function.Consumer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
 //? if >=1.19 {
 import net.minecraft.network.chat.PlayerChatMessage;
 //?} else {
-/*import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.chat.TranslatableComponent;
+/*import net.minecraft.network.chat.TranslatableComponent;
 *///?}
 import net.minecraft.server.MinecraftServer;
 
@@ -30,40 +31,47 @@ public final class GlobalChat {
     *///?}
     }
 
-    static Component moved(MinecraftServer world, Component name) {
-        //? if >=1.19 {
-        return Component.empty().append(name).append(" moved to world " + WorldManager.get().nameOf(world))
-        //?} else {
-        /*return new TextComponent("").append(name).append(" moved to world " + WorldManager.get().nameOf(world))
-        *///?}
-                .withStyle(ChatFormatting.YELLOW);
+    static void moved(MinecraftServer world, Component name) {
+        var destination = WorldManager.get().nameOf(world);
+        Messages.message("en_us", "multickworld.world.moved", name, destination).ifPresent(line -> log(world, line));
+        deliver(null, player -> Messages.message(Messages.language(player), "multickworld.world.moved", name, destination)
+                .ifPresent(line -> sendTo(player, line)));
     }
 
     static void announce(MinecraftServer origin, Component message) {
-        //? if >=1.19 {
-        origin.sendSystemMessage(message);
-        //?} else {
-        /*origin.sendMessage(message, net.minecraft.Util.NIL_UUID);
-        *///?}
+        log(origin, message);
         send(message, null);
     }
 
-    static void announceFakeLeave(MinecraftServer origin, Component message) {
+    private static void log(MinecraftServer origin, Component message) {
         //? if >=1.19 {
         origin.sendSystemMessage(message);
         //?} else {
         /*origin.sendMessage(message, net.minecraft.Util.NIL_UUID);
         *///?}
+
+    }
+
+    static void announceFakeLeave(MinecraftServer origin, Component message) {
+        log(origin, message);
         // During deletion the same task moves the remaining players out of this world.
-        //? if >=1.19 {
-        for (var player : origin.getPlayerList().getPlayers()) player.sendSystemMessage(message);
-        //?} else {
-        /*for (var player : origin.getPlayerList().getPlayers()) player.sendMessage(message, net.minecraft.Util.NIL_UUID);
-        *///?}
+        for (var player : origin.getPlayerList().getPlayers()) sendTo(player, message);
         send(message, origin);
     }
 
     private static void send(Component message, MinecraftServer excluded) {
+        deliver(excluded, player -> sendTo(player, message));
+    }
+
+    private static void sendTo(ServerPlayer player, Component message) {
+        //? if >=1.19 {
+        player.sendSystemMessage(message);
+        //?} else {
+        /*player.sendMessage(message, net.minecraft.Util.NIL_UUID);
+        *///?}
+    }
+
+    private static void deliver(MinecraftServer excluded, Consumer<ServerPlayer> action) {
         WorldManager worlds = WorldManager.get();
         if (worlds == null) return;
         for (MinecraftServer world : worlds.running()) {
@@ -71,11 +79,7 @@ public final class GlobalChat {
             try {
                 world.execute(() -> {
                     if (!world.isSameThread() || !world.isRunning()) return;
-                    //? if >=1.19 {
-                    for (var player : world.getPlayerList().getPlayers()) player.sendSystemMessage(message);
-                    //?} else {
-                    /*for (var player : world.getPlayerList().getPlayers()) player.sendMessage(message, net.minecraft.Util.NIL_UUID);
-                    *///?}
+                    world.getPlayerList().getPlayers().forEach(action);
                 });
             } catch (RejectedExecutionException stopping) {
                 // A stopping world no longer receives global messages.

@@ -155,7 +155,8 @@ public final class Presence {
             *///?}
             session.placement = placement;
         }
-        GlobalChat.announce(world, first ? joined : GlobalChat.moved(world, name));
+        if (first) GlobalChat.announce(world, joined);
+        else GlobalChat.moved(world, name);
         GlobalTab.changed();
     }
 
