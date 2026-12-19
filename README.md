@@ -88,6 +88,16 @@ World names use `a-z`, `0-9`, `_` and `-`, up to 32 characters. `main` is reserv
 - Players log in to the world they were in when they left.
 - `/stop` in any world stops the whole server; every world is saved first.
 
+## Messages and languages
+
+- MultickWorld's messages follow each player's client language. English (`en_us`) and Simplified Chinese (`zh_cn`) are built in; other languages fall back to English. The console always uses English.
+- Click a world name in a message to fill in `/world tp <name>`.
+- To change the messages, edit the files in `config/multickworld/lang/`. On first start the built-in `en_us.json` and `zh_cn.json` are copied there; adding a file such as `ja_jp.json` adds a language. Keys missing from a file use the built-in text. Run `/reload` to apply your changes.
+- An empty value turns that message off. Error messages cannot be turned off: an empty value there restores the built-in text.
+- Updating the mod never overwrites these files. Keys added in a new version use the built-in text, but changed built-in wording does not replace your copy.
+- Success messages follow the vanilla `sendCommandFeedback` gamerule, like the replies of vanilla commands.
+- On 1.17–1.20.1, the notice shown at login when your last world is unavailable is always in English, because the client sends its language only after login.
+
 ## Building
 
 ```bash
