@@ -46,6 +46,7 @@ Tested together with MultickWorld:
 | FabricProxy-Lite (FabricProxy on 1.17.1 and 1.18.x) | Behind Velocity with modern forwarding. |
 | Lithium, MagicLib | No known issues. |
 | LuckPerms | Permissions work in every world. LuckPerms stays bound to `main`; `/lp verbose` does not follow a player into another world. |
+| WorldEdit | Works in every world. |
 
 ### Carpet compatibility
 

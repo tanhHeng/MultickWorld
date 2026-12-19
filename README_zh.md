@@ -46,6 +46,7 @@
 | FabricProxy-Lite（1.17.1 和 1.18.x 上为 FabricProxy） | 配合 Velocity 的 modern 转发使用。 |
 | Lithium、MagicLib | 没有已知问题。 |
 | LuckPerms | 权限在所有世界都有效。LuckPerms 始终绑定在 `main` 上；`/lp verbose` 不会跟随玩家进入其他世界。 |
+| WorldEdit | 在所有世界都可以使用。 |
 
 ### Carpet 兼容性
 
