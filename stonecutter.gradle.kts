@@ -14,3 +14,9 @@ tasks.register<Sync>("collectJars") {
     exclude("*-sources.jar")
     into(layout.buildDirectory.dir("release"))
 }
+
+// `./gradlew publishModrinth` uploads every version's jar to Modrinth.
+tasks.register("publishModrinth") {
+    group = "publishing"
+    dependsOn(subprojects.map { "${it.path}:modrinth" })
+}

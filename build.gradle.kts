@@ -1,5 +1,6 @@
 plugins {
     id("net.fabricmc.fabric-loom-remap") version "1.19.7"
+    id("com.modrinth.minotaur") version "2.10.0"
 }
 
 fun prop(name: String) = property(name) as String
@@ -74,6 +75,25 @@ tasks.processResources {
 
 tasks.jar {
     from(rootProject.file("LICENSE")) { rename { "LICENSE_${prop("mod_id")}" } }
+}
+
+// Uploaded by .github/workflows/release.yml; reads MODRINTH_TOKEN and MODRINTH_CHANGELOG from the environment.
+modrinth {
+    val modVersion = prop("mod_version")
+    projectId = "multickworld"
+    versionType = when {
+        "-alpha" in modVersion -> "alpha"
+        "-beta" in modVersion || "-rc" in modVersion -> "beta"
+        else -> "release"
+    }
+    uploadFile.set(tasks.remapJar)
+    gameVersions.addAll(prop("game_versions").split(","))
+    loaders.add("fabric")
+    environment = "dedicated_server_only"
+    changelog = providers.environmentVariable("MODRINTH_CHANGELOG")
+    dependencies {
+        required.project("fabric-api")
+    }
 }
 
 tasks.withType<JavaCompile>().configureEach {
