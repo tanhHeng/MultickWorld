@@ -1,7 +1,7 @@
 # MultickWorld
 
 [![License](https://img.shields.io/badge/license-LGPL--3.0-blue?style=flat-square)](LICENSE)
-![Minecraft](https://img.shields.io/badge/minecraft-1.17.x%20%7C%201.18.x%20%7C%201.19.4%20%7C%201.20.1%20%7C%201.20.4%20%7C%201.20.6%20%7C%201.21.1%20%7C%201.21.11-brightgreen?style=flat-square)
+![Minecraft](https://img.shields.io/badge/minecraft-1.17.x%20%7C%201.18.2%20%7C%201.19.4%20%7C%201.20.1%20%7C%201.20.4%20%7C%201.20.6%20%7C%201.21.1%20%7C%201.21.11-brightgreen?style=flat-square)
 ![Loader](https://img.shields.io/badge/loader-Fabric-dbd0b4?style=flat-square)
 ![Environment](https://img.shields.io/badge/environment-server-orange?style=flat-square)
 
@@ -23,7 +23,7 @@ Run several independent worlds side by side in one server JVM!
 | Minecraft | Java | `/tick` command from |
 |---|---|---|
 | 1.17.x | 17+ | Carpet |
-| 1.18.x | 17+ | Carpet |
+| 1.18.2 | 17+ | Carpet |
 | 1.19.4 | 17+ | Carpet |
 | 1.20, 1.20.1 | 17+ | Carpet |
 | 1.20.3, 1.20.4 | 17+ | vanilla |
@@ -43,7 +43,7 @@ Tested together with MultickWorld:
 |---|---|
 | Carpet, Carpet TIS Addition, Carpet Extra | See [Carpet compatibility](#carpet-compatibility). |
 | ViaFabric (ViaVersion, ViaBackwards) | Players on other client versions can switch worlds. |
-| FabricProxy-Lite (FabricProxy on 1.17.1 and 1.18.x) | Behind Velocity with modern forwarding. |
+| FabricProxy-Lite (FabricProxy on 1.17.1 and 1.18.2) | Behind Velocity with modern forwarding. |
 | Lithium, MagicLib | No known issues. |
 | LuckPerms | Permissions work in every world. LuckPerms stays bound to `main`; `/lp verbose` does not follow a player into another world. |
 | WorldEdit | Works in every world. |

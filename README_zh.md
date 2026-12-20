@@ -1,7 +1,7 @@
 # MultickWorld
 
 [![License](https://img.shields.io/badge/license-LGPL--3.0-blue?style=flat-square)](LICENSE)
-![Minecraft](https://img.shields.io/badge/minecraft-1.17.x%20%7C%201.18.x%20%7C%201.19.4%20%7C%201.20.1%20%7C%201.20.4%20%7C%201.20.6%20%7C%201.21.1%20%7C%201.21.11-brightgreen?style=flat-square)
+![Minecraft](https://img.shields.io/badge/minecraft-1.17.x%20%7C%201.18.2%20%7C%201.19.4%20%7C%201.20.1%20%7C%201.20.4%20%7C%201.20.6%20%7C%201.21.1%20%7C%201.21.11-brightgreen?style=flat-square)
 ![Loader](https://img.shields.io/badge/loader-Fabric-dbd0b4?style=flat-square)
 ![Environment](https://img.shields.io/badge/environment-server-orange?style=flat-square)
 
@@ -23,7 +23,7 @@
 | Minecraft | Java | `/tick` 指令来自 |
 |---|---|---|
 | 1.17.x | 17+ | Carpet |
-| 1.18.x | 17+ | Carpet |
+| 1.18.2 | 17+ | Carpet |
 | 1.19.4 | 17+ | Carpet |
 | 1.20、1.20.1 | 17+ | Carpet |
 | 1.20.3、1.20.4 | 17+ | 原版 |
@@ -43,7 +43,7 @@
 |---|---|
 | Carpet、Carpet TIS Addition、Carpet Extra | 见 [Carpet 兼容性](#carpet-兼容性)。 |
 | ViaFabric（ViaVersion、ViaBackwards） | 其他版本的客户端也可以切换世界。 |
-| FabricProxy-Lite（1.17.1 和 1.18.x 上为 FabricProxy） | 配合 Velocity 的 modern 转发使用。 |
+| FabricProxy-Lite（1.17.1 和 1.18.2 上为 FabricProxy） | 配合 Velocity 的 modern 转发使用。 |
 | Lithium、MagicLib | 没有已知问题。 |
 | LuckPerms | 权限在所有世界都有效。LuckPerms 始终绑定在 `main` 上；`/lp verbose` 不会跟随玩家进入其他世界。 |
 | WorldEdit | 在所有世界都可以使用。 |
