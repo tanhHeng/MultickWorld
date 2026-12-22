@@ -76,8 +76,6 @@ World names use `a-z`, `0-9`, `_` and `-`, up to 32 characters. `main` is reserv
 - Only players can change worlds. If the targets include another entity or a Carpet fake player, nobody is moved. Fake players can be the destination.
 - If the destination player leaves that world before a target arrives, the target stays at its last position there.
 
-Vanilla clients do not know `@A`: the chat box shows it in red, but the command still runs. On 1.21.x, clicking a message that runs a command containing `@A` fails the client's own check; type the command instead.
-
 ## How worlds behave
 
 **Independent between worlds:**
