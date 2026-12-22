@@ -60,7 +60,10 @@ export function connect(options: { port: number; username: string; version: stri
       bot,
       command: (command, expect, timeoutMs = 10_000) => waitForChat(expect, timeoutMs, command),
       waitForChat: (expect, timeoutMs = 10_000) => waitForChat(expect, timeoutMs),
-      close: () => bot.end(),
+      close: () => {
+        // end() on a closed socket leaves minecraft-protocol's 30 s timer running, which keeps the process alive.
+        if (!bot._client.ended) bot.end();
+      },
     });
   });
   const fail = (error: Error): void => { if (!spawned) ready.reject(error); };
