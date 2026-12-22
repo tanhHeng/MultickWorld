@@ -14,8 +14,12 @@ function offlineUuid(name: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** Writes eula, offline mode, port and ops, and deletes the previous run's save and admin lists so every run starts fresh. */
-export async function prepareRunDir(runDir: string, port: number, ops: readonly string[]): Promise<void> {
+/**
+ * Writes eula, offline mode, port, world settings and ops, and deletes the previous run's save and admin lists so every run starts fresh.
+ * Child worlds copy the world type and difficulty of `main`. Without `terrain` it is superflat, which generates much faster;
+ * peaceful keeps slimes, which spawn all over superflat worlds, from killing bots.
+ */
+export async function prepareRunDir(runDir: string, port: number, ops: readonly string[], terrain: boolean): Promise<void> {
   await mkdir(runDir, { recursive: true });
   await Promise.all(['world', 'banned-players.json', 'banned-ips.json', 'whitelist.json']
     .map((name) => rm(resolve(runDir, name), { recursive: true, force: true })));
@@ -29,7 +33,10 @@ export async function prepareRunDir(runDir: string, port: number, ops: readonly 
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     properties = '';
   }
-  for (const [key, value] of [['online-mode', 'false'], ['server-port', String(port)]] as const) {
+  for (const [key, value] of [
+    ['online-mode', 'false'], ['server-port', String(port)],
+    ['level-type', terrain ? 'normal' : 'flat'], ['generate-structures', String(terrain)], ['difficulty', 'peaceful'],
+  ] as const) {
     const expression = new RegExp(`^${key}=.*$`, 'm');
     properties = expression.test(properties)
       ? properties.replace(expression, `${key}=${value}`)

@@ -30,6 +30,8 @@ function arrival(ctx: ScenarioContext, { bot }: BotSession, destination: string)
 function unexpectedErrors(log: string): string[] {
   return log.split(/\r?\n/).filter(line => !line.includes('[TISCM Mapping/ERROR]: Failed to get yarn mapping')
     && !line.includes('[TISCM Mapping/ERROR] (OnlineMappingProvider) Failed to get yarn mapping')
+    // Vanilla logs this for level-type=flat without generator-settings, then uses the default layers.
+    && !line.includes('No key layers in MapLike[{}]')
     && /\/ERROR\]:|\b[\w.$]*(?:Exception|Error)(?::|$)/.test(line));
 }
 

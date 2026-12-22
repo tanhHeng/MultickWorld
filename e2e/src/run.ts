@@ -16,6 +16,7 @@ const { values } = parseArgs({
     prod: { type: 'boolean' },
     mods: { type: 'string' },
     client: { type: 'string' },
+    terrain: { type: 'boolean', default: false },
   },
   strict: true,
 });
@@ -24,7 +25,7 @@ const repoRoot = resolve(import.meta.dirname, '../..');
 const startupTimeout = 900_000;
 
 async function run(): Promise<void> {
-  const { mc, scenario, prod, mods } = values;
+  const { mc, scenario, prod, mods, terrain } = values;
   if (!mc || !scenario) throw new Error('Required options: --mc <ver> --scenario <name>');
   if (mods !== undefined && !prod) throw new Error('--mods requires --prod');
   if (prod && !Object.hasOwn(FABRIC_API, mc)) throw new Error(`No production pins for Minecraft ${mc}`);
@@ -52,8 +53,8 @@ async function run(): Promise<void> {
     await writeFile(resolve(config, 'luckperms.conf'), 'auto-install-translations = false\n');
   }
   let server = prod
-    ? await startProduction(repoRoot, runDir, mc, port, imported, modSet, startupTimeout)
-    : await startDev(mc, runDir, port, imported);
+    ? await startProduction(repoRoot, runDir, mc, port, imported, modSet, terrain, startupTimeout)
+    : await startDev(mc, runDir, port, imported, terrain);
   try {
     const context: ScenarioContext = {
       get consoleCommand() { return server.consoleCommand; },
@@ -99,8 +100,8 @@ async function stopServer(server: ServerHandle, port: number, username: string, 
   stopper?.close();
 }
 
-async function startDev(mc: string, runDir: string, port: number, scenario: ScenarioModule) {
-  await prepareRunDir(runDir, port, scenario.users);
+async function startDev(mc: string, runDir: string, port: number, scenario: ScenarioModule, terrain: boolean) {
+  await prepareRunDir(runDir, port, scenario.users, terrain);
   const gradleArgs = [`:${mc}:runServer`, '--console=plain', ...Object.entries(scenario.systemProperties ?? {}).map(([key, value]) => `-Pmultickworld.${key}=${value}`)];
   return process.platform === 'win32'
     ? startServer('cmd.exe', ['/d', '/s', '/c', `gradlew.bat ${gradleArgs.join(' ')}`], repoRoot, startupTimeout, /Done \(/)

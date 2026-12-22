@@ -23,7 +23,7 @@ function backendJava(mc: string): string {
 }
 
 export default async function startProduction(repoRoot: string, runDir: string, mc: string, port: number,
-  scenario: ScenarioModule, modSet: ModSet | undefined, timeoutMs: number): Promise<ServerHandle> {
+  scenario: ScenarioModule, modSet: ModSet | undefined, terrain: boolean, timeoutMs: number): Promise<ServerHandle> {
   const java = backendJava(mc);
   const target = mc === '1.20.5' ? '1.20.6' : mc;
   const args = [`:${target}:build`, '--console=plain'];
@@ -38,7 +38,7 @@ export default async function startProduction(repoRoot: string, runDir: string, 
   const mod = `multickworld-${gradleProperty(properties, 'mod_version')}+${target}.jar`;
   const backendPort = modSet?.velocity ? port + 1 : port;
   const modsDir = resolve(runDir, 'mods');
-  await prepareRunDir(runDir, backendPort, scenario.users);
+  await prepareRunDir(runDir, backendPort, scenario.users, terrain);
   await rm(modsDir, { recursive: true, force: true });
   await mkdir(modsDir);
   await mkdir(cacheDir, { recursive: true });
