@@ -62,6 +62,7 @@ Tested together with MultickWorld:
 | `/world create <name> [seed]` | op (level 2) | Creates a world. Without a seed, a random one is used; generator settings match `main`. |
 | `/world delete <name>` | op (level 2) | Sends the players in that world back to `main`, stops and saves the world, and deletes its folder. `main` cannot be deleted. |
 | `/world tp <name>` | everyone | Takes you to that world. If it is not running, it starts first; you stay where you are until it is ready. |
+| `/wtp <name>` | everyone | Same as `/world tp <name>`. |
 | `/world list` | everyone | Lists all worlds, whether each is running, and how many players each has. |
 
 World names use `a-z`, `0-9`, `_` and `-`, up to 32 characters. `main` is reserved.

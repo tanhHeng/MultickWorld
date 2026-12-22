@@ -6,6 +6,7 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.multickworld.net.Handoff;
 import com.multickworld.text.Messages;
 import com.multickworld.world.WorldException;
@@ -28,35 +29,37 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
-/** {@code /world create|delete|tp|list}, registered on every server (D10 permissions). */
+/** {@code /world create|delete|tp|list} and the {@code /wtp} alias of {@code /world tp}, registered on every server (D10 permissions). */
 public final class WorldCommand {
     private WorldCommand() {
     }
 
     public static void register() {
         //? if >=1.19 {
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> dispatcher.register(
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
         //?} else {
-        /*CommandRegistrationCallback.EVENT.register((dispatcher, dedicated) -> dispatcher.register(
+        /*CommandRegistrationCallback.EVENT.register((dispatcher, dedicated) -> {
         *///?}
-                Commands.literal("world")
-                        //? if >=1.21.2 {
-                        .then(Commands.literal("create").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                        //?} else {
-                        /*.then(Commands.literal("create").requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                        *///?}
-                                .then(Commands.argument("name", StringArgumentType.word())
-                                        .executes(ctx -> create(ctx, OptionalLong.empty()))
-                                        .then(Commands.argument("seed", LongArgumentType.longArg())
-                                                .executes(ctx -> create(ctx, OptionalLong.of(LongArgumentType.getLong(ctx, "seed")))))))
-                        //? if >=1.21.2 {
-                        .then(Commands.literal("delete").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                        //?} else {
-                        /*.then(Commands.literal("delete").requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                        *///?}
-                                .then(worldArgument().executes(WorldCommand::delete)))
-                        .then(Commands.literal("tp").then(worldArgument().executes(WorldCommand::tp)))
-                        .then(Commands.literal("list").executes(WorldCommand::list))));
+            LiteralCommandNode<CommandSourceStack> world = dispatcher.register(Commands.literal("world")
+                    //? if >=1.21.2 {
+                    .then(Commands.literal("create").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    //?} else {
+                    /*.then(Commands.literal("create").requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    *///?}
+                            .then(Commands.argument("name", StringArgumentType.word())
+                                    .executes(ctx -> create(ctx, OptionalLong.empty()))
+                                    .then(Commands.argument("seed", LongArgumentType.longArg())
+                                            .executes(ctx -> create(ctx, OptionalLong.of(LongArgumentType.getLong(ctx, "seed")))))))
+                    //? if >=1.21.2 {
+                    .then(Commands.literal("delete").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    //?} else {
+                    /*.then(Commands.literal("delete").requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    *///?}
+                            .then(worldArgument().executes(WorldCommand::delete)))
+                    .then(Commands.literal("tp").then(worldArgument().executes(WorldCommand::tp)))
+                    .then(Commands.literal("list").executes(WorldCommand::list)));
+            dispatcher.register(Commands.literal("wtp").redirect(world.getChild("tp")));
+        });
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> worldArgument() {
