@@ -21,5 +21,6 @@
   "multickworld.error.stopping_delete": "服务器正在关闭，世界 %s 无法删除",
   "multickworld.error.start_failed": "世界 %s 启动失败：%s",
   "multickworld.error.delete_failed": "世界 %s 删除失败：%s",
-  "multickworld.error.list_failed": "列出世界出错：%s"
+  "multickworld.error.list_failed": "列出世界出错：%s",
+  "multickworld.error.fake_player": "%s 是 Carpet 假人，不能切换世界"
 }

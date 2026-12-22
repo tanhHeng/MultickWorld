@@ -8,6 +8,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.multickworld.net.Handoff;
+import com.multickworld.social.Presence;
 import com.multickworld.text.Messages;
 import com.multickworld.world.WorldException;
 import com.multickworld.world.WorldManager;
@@ -97,6 +98,11 @@ public final class WorldCommand {
         WorldName name = name(ctx);
         CommandSourceStack source = ctx.getSource();
         ServerPlayer player = source.getPlayerOrException();
+        if (player.connection.connection instanceof Presence.FakeConnection) {
+            // Bots run commands only through /execute as, which drops thrown errors.
+            source.sendFailure(Messages.failure(Messages.language(source), "multickworld.error.fake_player", player.getScoreboardName()));
+            return 0;
+        }
         MinecraftServer here = source.getServer();
         WorldManager worlds = WorldManager.get();
         if (worlds.nameOf(here).equals(name)) {
