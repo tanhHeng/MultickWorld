@@ -64,8 +64,19 @@ Tested together with MultickWorld:
 | `/world tp <name>` | everyone | Takes you to that world. If it is not running, it starts first; you stay where you are until it is ready. |
 | `/wtp <name>` | everyone | Same as `/world tp <name>`. |
 | `/world list` | everyone | Lists all worlds, whether each is running, and how many players each has. |
+| `/tp [targets] <player>` | op (level 2) | Vanilla `/tp` (and `/teleport`), also when the player is in another world. See [Teleporting between worlds](#teleporting-between-worlds). |
 
 World names use `a-z`, `0-9`, `_` and `-`, up to 32 characters. `main` is reserved.
+
+### Teleporting between worlds
+
+- `/tp <player>` and `/tp <targets> <player>` find the destination by name in every running world and take the targets to that player's world, dimension and position. If the name exists in your own world, `/tp` works exactly as in vanilla.
+- A target can also be named while in another world: `/tp Alex Steve` works wherever the two are. This needs a player as the destination; `/tp Alex 0 64 0` only finds players in your world.
+- `@A` stands for all players in all running worlds, without Carpet fake players: `/tp @A Steve`. It takes no options and works only as the targets of `/tp` with a player destination. The vanilla selectors (`@a`, `@p`, `@e`, ...) still cover only your own world.
+- Only players can change worlds. If the targets include another entity or a Carpet fake player, nobody is moved. Fake players can be the destination.
+- If the destination player leaves that world before a target arrives, the target stays at its last position there.
+
+Vanilla clients do not know `@A`: the chat box shows it in red, but the command still runs. On 1.21.x, clicking a message that runs a command containing `@A` fails the client's own check; type the command instead.
 
 ## How worlds behave
 
