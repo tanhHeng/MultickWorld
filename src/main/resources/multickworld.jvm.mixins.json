@@ -8,7 +8,6 @@
     "EntityArgumentMixin",
     "EntitySelectorMixin",
     "EntitySelectorParserMixin",
-    "TeleportCommandMixin",
     "CommandsMixin",
     "CommandSourceStackMixin",
     "MinecraftServerMixin",

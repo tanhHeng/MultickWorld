@@ -1,8 +1,6 @@
 package com.multickworld.jvm;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
@@ -17,7 +15,6 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.commands.arguments.selector.EntitySelectorParser;
-import net.minecraft.server.commands.TeleportCommand;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -82,18 +79,5 @@ abstract class EntityArgumentMixin {
         if (!ctx.isForked()) return;
         CrossTeleport.allWorldsFailure(ctx.getSource(), ctx.getArgument(name, EntitySelector.class))
                 .ifPresent(ctx.getSource()::sendFailure);
-    }
-}
-
-@Mixin(TeleportCommand.class)
-abstract class TeleportCommandMixin {
-    @ModifyExpressionValue(method = "register", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/commands/Commands;argument(Ljava/lang/String;Lcom/mojang/brigadier/arguments/ArgumentType;)Lcom/mojang/brigadier/builder/RequiredArgumentBuilder;"))
-    private static RequiredArgumentBuilder<CommandSourceStack, ?> multickworld$suggestOtherWorlds(
-            RequiredArgumentBuilder<CommandSourceStack, ?> argument) {
-        return switch (argument.getName()) {
-            case "targets", "destination" -> argument.suggests((ctx, builder) -> CrossTeleport.suggest(argument, ctx, builder));
-            default -> argument;
-        };
     }
 }
