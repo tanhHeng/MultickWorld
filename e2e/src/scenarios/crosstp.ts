@@ -42,10 +42,21 @@ async function assertTogether(viewer: BotSession, mover: string, destination: st
   assert.ok(isAt(actual, expected), `${mover} at ${JSON.stringify(actual)}, ${destination} at ${JSON.stringify(expected)}`);
 }
 
-async function completions({ bot }: BotSession, text: string): Promise<string[]> {
-  // Mineflayer's types predate the entries with tooltips.
-  const matches = await bot.tabComplete(text, true, false) as unknown as { match: string }[];
-  return matches.map(({ match }) => match);
+interface CommandNode {
+  readonly flags: { readonly command_node_type: number; readonly has_custom_suggestions: number };
+  readonly children: number[];
+  readonly extraNodeData?: { readonly name: string };
+}
+
+interface CommandTree {
+  readonly nodes: CommandNode[];
+  readonly rootIndex: number;
+}
+
+function child({ nodes }: CommandTree, parent: CommandNode, name: string): CommandNode {
+  const found = parent.children.map(index => nodes[index]!).find(node => node.extraNodeData?.name === name);
+  assert.ok(found, `The command tree has no ${name} under ${parent.extraNodeData?.name ?? 'the root'}`);
+  return found;
 }
 
 const assertWorld = (session: BotSession, world: string) =>
@@ -115,6 +126,8 @@ export default async function crosstp(ctx: ScenarioContext): Promise<void> {
     const c = await connect('mw_c');
     const lines: string[] = [];
     a.bot.on('messagestr', line => { lines.push(line); });
+    let tree: CommandTree | undefined;
+    a.bot._client.on('declare_commands', packet => { tree = packet; });
     await a.command('defaultgamemode creative', /^The default game mode is now Creative Mode$/);
     await a.command('gamemode creative @a', /^Set mw_c's game mode to Creative Mode$/);
     if (ctx.playSwitch) {
@@ -188,19 +201,24 @@ export default async function crosstp(ctx: ScenarioContext): Promise<void> {
       await a.command(`give ${selector}[limit=abc] minecraft:stone`, /^Expected integer$/);
       await a.command(`give ${selector}[nope=1] minecraft:stone`, /^Unknown option 'nope'$/);
     }
-    for (const misuse of ['give @A minecraft:stone', 'execute as @A run seed', 'tp @A 0 100 0', 'tp @A', 'tp mw_b @A',
+    for (const misuse of ['give @A minecraft:stone', 'execute as @A run seed', 'tp @A', 'tp mw_b @A', 'tp @A @A',
       'tp @A @e[type=minecraft:cow,tag=mw,limit=1]']) await a.command(misuse, allWorldsOnly);
-    await ctx.consoleCommand('tp @A', allWorldsOnly);
+    await a.command('tp @A 0 100 0', /^Incorrect argument for command/);
     await ctx.consoleCommand('tp @A[limit=1]', allWorldsOptions);
     await a.command('say @Alex and @A, hi', /^\[mw_a\] @Alex and @A, hi$/);
     console.log('PASS 7: @A was rejected outside /tp targets');
 
-    const targets = await completions(a, '/tp ');
-    for (const entry of ['@A', '@a', 'mw_a', 'mw_b', 'mw_c']) assert.ok(targets.includes(entry), `${entry} not in ${targets}`);
-    const destinations = await completions(a, '/tp mw_c mw_');
-    assert.deepEqual(destinations, ['mw_a', 'mw_b', 'mw_c']);
-    assert.ok(!(await completions(a, '/tp mw_c @')).includes('@A'), '@A was offered as a destination');
-    console.log('PASS 8: completion offered @A and players in other worlds');
+    // The server is never asked: clients complete /tp from the command tree and the tab list.
+    assert.ok(tree, 'mw_a received no command tree');
+    const teleport = child(tree, tree.nodes[tree.rootIndex]!, 'teleport');
+    const all = child(tree, teleport, '@A');
+    const targets = child(tree, teleport, 'targets');
+    assert.equal(all.flags.command_node_type, 1, '@A is not a literal');
+    for (const argument of [targets, ...[teleport, targets, all].map(node => child(tree!, node, 'destination'))]) {
+      assert.equal(argument.flags.has_custom_suggestions, 0, `${argument.extraNodeData!.name} asks the server`);
+    }
+    for (const name of ['mw_a', 'mw_b', 'mw_c']) assert.ok(a.bot.players[name], `${name} is not in the tab list`);
+    console.log('PASS 8: clients can complete @A and players in other worlds');
 
     await switching([a, c], 'w1', () => a.command('tp @A mw_b', /^Teleported 3 entities to mw_b$/, 60_000));
     await assertArrived(b, 'mw_a', 'mw_b');
