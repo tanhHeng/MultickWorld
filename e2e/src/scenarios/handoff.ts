@@ -56,6 +56,25 @@ function carpetClient(bot: Bot): CarpetClient {
   };
 }
 
+/** Scoreboard entries held by a client that keeps them across logins, as clients from 1.20.6 do. */
+function heldScoreboard({ bot }: BotSession) {
+  const held = new Set<string>();
+  const duplicates: string[] = [];
+  const track = (entry: string, action: number) => {
+    if (action === 1) held.delete(entry);
+    else if (action === 0) {
+      if (held.has(entry)) duplicates.push(entry);
+      held.add(entry);
+    }
+  };
+  bot._client.on('scoreboard_objective', ({ name, action }) => track(`objective ${name}`, action));
+  bot._client.on('teams', ({ team, mode }) => track(`team ${team}`, mode));
+  return (expected: string[]) => {
+    assert.deepEqual(duplicates, [], 'Scoreboard entries were added twice');
+    assert.deepEqual([...held].sort(), expected);
+  };
+}
+
 function watchArrivals(session: BotSession, ctx: ScenarioContext) {
   const { bot } = session;
   const client = bot._client;
@@ -132,12 +151,23 @@ export default async function handoff(ctx: ScenarioContext): Promise<void> {
     const mainSeed = await seed(watch);
     assert.notEqual(mainSeed, '12345', 'main and alpha need distinct seeds');
     await hand.command('world create alpha 12345', /^Created world alpha$/, 30_000);
+    // Servers from 1.20.2 reconfigure the client, which then starts with an empty scoreboard.
+    const expectScoreboard = ctx.playSwitch ? heldScoreboard(hand) : undefined;
+    const mainScoreboard = ['objective mw_shown', 'team mw_team'];
+    if (expectScoreboard) {
+      await hand.command('scoreboard objectives add mw_shown dummy', /^Created new objective \[mw_shown\]$/);
+      await hand.command('scoreboard objectives setdisplay sidebar mw_shown', /^Set display slot sidebar to show objective \[?mw_shown\]?$/);
+      await hand.command('team add mw_team', /^Created team \[mw_team\]$/);
+      expectScoreboard(mainScoreboard);
+    }
     await move('alpha');
+    expectScoreboard?.([]);
     assert.equal(await seed(hand), '12345');
     await hand.command('world tp alpha', /^You are already in world alpha$/);
 
     await hand.command('give @s minecraft:apple 1', /^Gave 1 .* to mw_hand$/);
     await move('main');
+    expectScoreboard?.(mainScoreboard);
     const countApples = 'clear @s minecraft:apple 0';
     await hand.command(countApples, /^No items were found on player mw_hand$/);
     await move('alpha');
