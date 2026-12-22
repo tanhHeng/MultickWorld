@@ -20,6 +20,8 @@ import java.util.UUID;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundBossEventPacket;
 import net.minecraft.network.protocol.game.ClientboundClearTitlesPacket;
+import net.minecraft.network.protocol.game.ClientboundSetObjectivePacket;
+import net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket;
 *///?}
 //? if <1.19 {
 /*import net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket;
@@ -196,6 +198,14 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
         *///?}
         //? if <1.20.2 {
         /*for (var id : multickworld$bosses) connection.send(ClientboundBossEventPacket.createRemovePacket(id));
+        // Clients from 1.20.6 keep the scoreboard across logins and disconnect if an objective is added twice.
+        var scoreboard = server.getScoreboard();
+        for (var objective : scoreboard.getObjectives()) {
+            if (scoreboard.getObjectiveDisplaySlotCount(objective) > 0) {
+                connection.send(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_REMOVE));
+            }
+        }
+        for (var team : scoreboard.getPlayerTeams()) connection.send(ClientboundSetPlayerTeamPacket.createRemovePacket(team));
         multickworld$detached = true;
         *///?}
         //? if >=1.18 {
