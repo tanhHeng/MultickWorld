@@ -45,7 +45,9 @@ export function startServer(command: string, args: readonly string[], cwd: strin
   const started = Promise.withResolvers<ServerHandle>();
   const exited = Promise.withResolvers<number | null>();
   const windows = process.platform === 'win32';
-  const child = spawn(command, args, { cwd, detached: !windows });
+  // Reaches the server JVM through Gradle too. The JVM otherwise allows a quarter of the RAM, too much for parallel runs.
+  const env = { ...process.env, JAVA_TOOL_OPTIONS: '-Xmx2G' };
+  const child = spawn(command, args, { cwd, env, detached: !windows });
   const replies = new EventEmitter();
   const failCommands = (error: Error) => { replies.emit('failed', error); };
   child.stdin.on('error', failCommands);
