@@ -24,5 +24,7 @@
   "multickworld.error.list_failed": "列出世界出错：%s",
   "multickworld.error.fake_player": "%s 是 Carpet 假人，不能切换世界",
   "multickworld.tp.not_player": "只有玩家才能传送到其他世界",
-  "multickworld.tp.destination_gone": "%s 已不在世界 %s 中"
+  "multickworld.tp.destination_gone": "%s 已不在世界 %s 中",
+  "multickworld.tp.all_worlds_only": "@A 只能作为 /tp 的传送目标使用，且目的地必须是玩家",
+  "multickworld.tp.all_worlds_options": "@A 不支持选项"
 }

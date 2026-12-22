@@ -2,8 +2,11 @@ package com.multickworld.command;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.multickworld.MultickWorld;
 import com.multickworld.jvm.CommandSourceStackMixin;
 import com.multickworld.net.Handoff;
@@ -14,16 +17,19 @@ import com.multickworld.world.WorldManager;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.network.Connection;
@@ -34,8 +40,11 @@ import net.minecraft.server.commands.TeleportCommand;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
-/** Lets vanilla {@code /teleport} and {@code /tp} name players in other worlds (D33-D36). */
+/** Lets vanilla {@code /teleport} and {@code /tp} name players in other worlds, or everyone as {@code @A} (D33-D36, D39). */
 public final class CrossTeleport {
+    /** The selector's text, kept by its parser as the player name, which vanilla never sets on a selector. */
+    public static final String ALL_WORLDS = "@A";
+
     /** Replies waiting for the end of a tick of the world their recipient is placed in. */
     private static final Queue<Reply> REPLIES = new ConcurrentLinkedQueue<>();
 
@@ -69,9 +78,19 @@ public final class CrossTeleport {
             throws CommandSyntaxException {
         CommandSourceStack source = ctx.getSource();
         MinecraftServer here = source.getServer();
+        EntitySelector selector = targeted ? ctx.getArgument("targets", EntitySelector.class) : null;
+        boolean all = targeted && isAllWorlds(selector) && selector.playerName.equals(ALL_WORLDS);
+        // These @A never resolve: they throw their own failure, before vanilla asks a console for an entity to teleport.
+        if (targeted && isAllWorlds(selector) && !all) EntityArgument.getEntities(ctx, "targets");
+        if (isAllWorlds(ctx.getArgument("destination", EntitySelector.class))) EntityArgument.getEntity(ctx, "destination");
+        //? if <1.21 {
+        /*// Later versions check this while parsing; vanilla's own check is part of resolving the selector.
+        // Another mod can let players below level 2 use /tp, but selectors still need that level.
+        if (all && !source.hasPermission(2)) throw EntityArgument.ERROR_SELECTORS_NOT_ALLOWED.create();
+        *///?}
         PlacedPlayer remoteTarget = targeted ? elsewhere(ctx, "targets") : null;
         PlacedPlayer remoteDestination = elsewhere(ctx, "destination");
-        if (remoteTarget == null && remoteDestination == null) return vanilla.run(ctx);
+        if (!all && remoteTarget == null && remoteDestination == null) return vanilla.run(ctx);
 
         PlacedPlayer destination = remoteDestination;
         if (destination == null) {
@@ -79,7 +98,11 @@ public final class CrossTeleport {
             destination = placed(player, here);
         }
         List<PlacedPlayer> targets = new ArrayList<>();
-        if (remoteTarget != null) {
+        if (all) {
+            for (PlacedPlayer player : Presence.players()) {
+                if (!player.fake() && player.world().isRunning()) targets.add(player);
+            }
+        } else if (remoteTarget != null) {
             targets.add(remoteTarget);
         } else {
             for (Entity entity : targeted ? EntityArgument.getEntities(ctx, "targets") : List.of(source.getEntityOrException())) {
@@ -104,6 +127,28 @@ public final class CrossTeleport {
         return 0;
     }
 
+    /** Whether {@code selector} is {@code @A}, with or without options: only it has both a selector and a name. */
+    private static boolean isAllWorlds(EntitySelector selector) {
+        return selector.usesSelector() && selector.playerName != null;
+    }
+
+    /** Why {@code selector} cannot resolve like a vanilla one, if it is {@code @A}. */
+    public static Optional<Component> allWorldsFailure(CommandSourceStack source, EntitySelector selector) {
+        if (!isAllWorlds(selector)) return Optional.empty();
+        return Optional.of(Messages.failure(Messages.language(source), selector.playerName.equals(ALL_WORLDS)
+                ? "multickworld.tp.all_worlds_only" : "multickworld.tp.all_worlds_options"));
+    }
+
+    /** Mixin linkage for completing {@code targets} and {@code destination}: vanilla's entries plus players in other worlds. */
+    public static CompletableFuture<Suggestions> suggest(RequiredArgumentBuilder<CommandSourceStack, ?> argument,
+            CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
+        MinecraftServer here = ctx.getSource().getServer();
+        var names = Presence.players().stream().filter(player -> player.world() != here).map(PlacedPlayer::name);
+        if (argument.getName().equals("targets")) names = Stream.concat(Stream.of(ALL_WORLDS), names);
+        return argument.getType().listSuggestions(ctx, builder).thenCombine(SharedSuggestionProvider.suggest(names, builder),
+                (vanilla, added) -> Suggestions.merge(builder.getInput(), List.of(vanilla, added)));
+    }
+
     private static PlacedPlayer placed(ServerPlayer player, MinecraftServer world) {
         return new PlacedPlayer(player.getUUID(), player.getScoreboardName(), world,
                 player.connection.connection instanceof Presence.FakeConnection);
@@ -111,9 +156,10 @@ public final class CrossTeleport {
 
     /** The player a plain-name argument refers to, if they are not in this world but in another running one. */
     private static PlacedPlayer elsewhere(CommandContext<CommandSourceStack> ctx, String argument) {
-        String name = ctx.getArgument(argument, EntitySelector.class).playerName;
+        EntitySelector selector = ctx.getArgument(argument, EntitySelector.class);
+        String name = selector.playerName;
         MinecraftServer here = ctx.getSource().getServer();
-        if (name == null || here.getPlayerList().getPlayerByName(name) != null) return null;
+        if (name == null || selector.usesSelector() || here.getPlayerList().getPlayerByName(name) != null) return null;
         for (PlacedPlayer player : Presence.players()) {
             if (player.world() != here && player.world().isRunning() && player.name().equalsIgnoreCase(name)) return player;
         }

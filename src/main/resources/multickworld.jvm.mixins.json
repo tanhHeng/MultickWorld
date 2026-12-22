@@ -5,6 +5,10 @@
   "compatibilityLevel": "JAVA_${java_version}",
   "mixins": [
     ${criterionProgress}${tickNextTickData}"RedStoneWireBlockMixin",
+    "EntityArgumentMixin",
+    "EntitySelectorMixin",
+    "EntitySelectorParserMixin",
+    "TeleportCommandMixin",
     "CommandsMixin",
     "CommandSourceStackMixin",
     "MinecraftServerMixin",
