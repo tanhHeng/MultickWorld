@@ -47,10 +47,15 @@ public final class WorldManager {
     private boolean shuttingDown;
 
     private static final class Run {
+        final boolean creating;
         final CompletableFuture<MinecraftServer> ready = new CompletableFuture<>();
         final CompletableFuture<Void> stopped = new CompletableFuture<>();
         ChildServer child;
         long idleSince;
+
+        Run(boolean creating) {
+            this.creating = creating;
+        }
     }
 
     private WorldManager(MinecraftServer main) {
@@ -108,7 +113,7 @@ public final class WorldManager {
         return servers;
     }
 
-    /** Main first, then every child on disk, sorted by name. */
+    /** Main first, then every child, sorted by name; one being created is listed once its {@code level.dat} exists. */
     public synchronized List<WorldStatus> list() {
         List<WorldStatus> statuses = new ArrayList<>();
         statuses.add(new WorldStatus(WorldName.MAIN, true, main.getPlayerCount()));
@@ -120,8 +125,10 @@ public final class WorldManager {
                 } catch (WorldException invalidName) {
                     continue;
                 }
-                if (name.isMain() || !exists(name)) continue;
                 Run run = runs.get(name);
+                // A save briefly removes level.dat, so only worlds without a server that has started depend on it.
+                boolean known = run != null && (!run.creating || run.child != null);
+                if (name.isMain() || !known && !exists(name)) continue;
                 boolean running = running(run);
                 int players = running ? run.child.getPlayerCount() : 0;
                 statuses.add(new WorldStatus(name, running, players));
@@ -220,7 +227,7 @@ public final class WorldManager {
     }
 
     private CompletableFuture<MinecraftServer> start(WorldName name, boolean create, OptionalLong seed, Run previous) {
-        Run run = new Run();
+        Run run = new Run(create);
         runs.put(name, run);
         Thread supervisor = new Thread(() -> runChild(name, create, seed, run), "World supervisor " + name);
         supervisor.setDaemon(true);
