@@ -7,6 +7,10 @@ import net.minecraft.core.Registry;
 //?} else {
 /*import java.util.concurrent.Executor;
 *///?}
+//? if >=1.21 <1.21.2 {
+/*import java.util.function.BooleanSupplier;
+import net.minecraft.Util;
+*///?}
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.server.MinecraftServer;
 //? if >=1.21.2 {
@@ -23,9 +27,22 @@ import net.minecraft.tags.TagLoader;
 //?} else {
 /*import net.minecraft.server.players.GameProfileCache;
 *///?}
+//? if >=1.21 <1.21.2 {
+/*import net.minecraft.util.TimeUtil;
+*///?}
 import org.spongepowered.asm.mixin.Mixin;
+//? if >=1.21 <1.21.2 {
+/*import org.spongepowered.asm.mixin.Shadow;
+*///?}
 import org.spongepowered.asm.mixin.injection.At;
+//? if >=1.21 <1.21.2 {
+/*import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+*///?}
 import org.spongepowered.asm.mixin.injection.Redirect;
+//? if >=1.21 <1.21.2 {
+/*import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+*///?}
 
 @Mixin(MinecraftServer.class)
 abstract class MinecraftServerMixin {
@@ -83,6 +100,23 @@ abstract class MinecraftServerMixin {
     private void multickworld$applyTags(ReloadableServerResources resources, RegistryAccess registries) {
         if ((Object) this instanceof ChildServer) ChildServer.bindOwnedTags(resources, registries);
         else resources.updateRegistryTags(registries);
+    }
+    *///?}
+
+    //? if >=1.21 <1.21.2 {
+    /*@Shadow private long nextTickTimeNanos;
+
+    // Vanilla's rounds are unlimited, and the unload of a chunk still being generated re-queues itself at once, so a round
+    // could last forever. Generation only continues between rounds: limit each round, then give generation a fresh window.
+    @ModifyArg(method = "stopServer", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/level/ServerChunkCache;tick(Ljava/util/function/BooleanSupplier;Z)V"))
+    private BooleanSupplier multickworld$limitUnloading(BooleanSupplier unlimited) {
+        return (Object) this instanceof ChildServer ? () -> Util.getNanos() < nextTickTimeNanos : unlimited;
+    }
+
+    @Inject(method = "stopServer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;waitUntilNextTick()V"))
+    private void multickworld$renewWindow(CallbackInfo ci) {
+        if ((Object) this instanceof ChildServer) nextTickTimeNanos = Util.getNanos() + TimeUtil.NANOSECONDS_PER_MILLISECOND;
     }
     *///?}
 
