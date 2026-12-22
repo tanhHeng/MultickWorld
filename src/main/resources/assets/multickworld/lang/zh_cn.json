@@ -22,5 +22,7 @@
   "multickworld.error.start_failed": "世界 %s 启动失败：%s",
   "multickworld.error.delete_failed": "世界 %s 删除失败：%s",
   "multickworld.error.list_failed": "列出世界出错：%s",
-  "multickworld.error.fake_player": "%s 是 Carpet 假人，不能切换世界"
+  "multickworld.error.fake_player": "%s 是 Carpet 假人，不能切换世界",
+  "multickworld.tp.not_player": "只有玩家才能传送到其他世界",
+  "multickworld.tp.destination_gone": "%s 已不在世界 %s 中"
 }

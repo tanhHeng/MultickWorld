@@ -302,7 +302,7 @@ public final class WorldManager {
             // Announce fake departures while the real players are still here to receive them.
             removeFakePlayers(child);
             var players = List.copyOf(child.getPlayerList().getPlayers());
-            return CompletableFuture.allOf(players.stream().map(player -> Handoff.move(player, main)).toArray(CompletableFuture[]::new));
+            return CompletableFuture.allOf(players.stream().map(player -> Handoff.move(player, main, null)).toArray(CompletableFuture[]::new));
         }).thenCompose(moved -> moved);
         return CompletableFuture.anyOf(moves, run.stopped, shutdownRequested).thenCompose(unused -> {
             child.halt(false);

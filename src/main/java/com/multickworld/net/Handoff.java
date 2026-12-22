@@ -3,12 +3,15 @@ package com.multickworld.net;
 import com.multickworld.social.Presence;
 import com.multickworld.text.Messages;
 import com.multickworld.world.WorldManager;
+import io.netty.channel.ChannelFuture;
+import io.netty.channel.ChannelFutureListener;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
@@ -38,7 +41,7 @@ public final class Handoff {
     //?} else {
     /*private static final Component SHUTDOWN = new net.minecraft.network.chat.TranslatableComponent("multiplayer.disconnect.server_shutdown");
     *///?}
-    private static final Map<MinecraftServer, Set<Claim>> QUEUED = new HashMap<>();
+    private static final Map<MinecraftServer, Set<Queued>> QUEUED = new HashMap<>();
 
     //? if <1.20.2 {
     /*record CommonListenerCookie(GameProfile profile, CompletableFuture<MinecraftServer> opening) { }
@@ -47,7 +50,7 @@ public final class Handoff {
     /** Mixin linkage for starting a move on the play listener. */
     public interface PlayListener {
         /** Mixin linkage for storing the move before switching protocols. */
-        CompletableFuture<Void> multickworld$moveTo(MinecraftServer destination);
+        CompletableFuture<Void> multickworld$moveTo(MinecraftServer destination, Consumer<ServerPlayer> arrival);
         //? if <1.19 {
         /*boolean multickworld$moving();
         *///?}
@@ -56,29 +59,64 @@ public final class Handoff {
     private Handoff() {
     }
 
+    /** Whether {@code player} is connected and not already moving. Call on the player's server thread. */
+    public static boolean canMove(ServerPlayer player) {
+        //? if >=1.19 {
+        return player.connection.isAcceptingMessages();
+        //?} else {
+        /*return player.connection.connection.isConnected() && !((PlayListener) player.connection).multickworld$moving();
+        *///?}
+    }
+
+    /** Settles a move once. A future would not do: whoever completes it second can still run its dependents. */
+    private record Arrival(Consumer<ServerPlayer> settle, ChannelFuture closed, AtomicBoolean settled)
+            implements Consumer<ServerPlayer>, ChannelFutureListener {
+        @Override public void accept(ServerPlayer player) {
+            if (!settled.compareAndSet(false, true)) return;
+            // The connection outlives the move; the listener would keep what the move refers to reachable.
+            closed.removeListener(this);
+            settle.accept(player);
+        }
+
+        @Override public void operationComplete(ChannelFuture channel) {
+            accept(null);
+        }
+    }
+
     /**
      * Starts moving {@code player} to {@code destination} on the same connection. Call on the player's
      * current server thread; {@code destination} is running and is not that server. The destination places
      * the player at their saved position in that world, or at its spawn on a first visit (D18).
      *
+     * @param arrival null, or called once: on the destination thread with the placed player, or on any thread
+     *                with null once the player cannot arrive there; requires {@link #canMove}
      * @return completes on the source thread once the connection has left the source server or disconnected
      */
-    public static CompletableFuture<Void> move(ServerPlayer player, MinecraftServer destination) {
+    public static CompletableFuture<Void> move(ServerPlayer player, MinecraftServer destination, Consumer<ServerPlayer> arrival) {
+        if (arrival != null) {
+            var closed = player.connection.connection.channel.closeFuture();
+            var once = new Arrival(arrival, closed, new AtomicBoolean());
+            closed.addListener(once);
+            arrival = once;
+        }
         //? if >=1.20.2 {
         if (!player.connection.isAcceptingMessages()) return CompletableFuture.completedFuture(null);
         //?}
-        return ((PlayListener) player.connection).multickworld$moveTo(destination);
+        return ((PlayListener) player.connection).multickworld$moveTo(destination, arrival);
     }
 
     /** Mixin linkage for handing off a connection after detaching from the source. */
     //? if >=1.20.2 {
-    public static void claimAfterMove(MinecraftServer destination, Connection connection, CommonListenerCookie cookie) {
+    public static void claimAfterMove(MinecraftServer destination, Connection connection, CommonListenerCookie cookie,
+            Consumer<ServerPlayer> arrival) {
     //?} else {
-    /*public static void claimAfterMove(MinecraftServer destination, Connection connection, GameProfile profile) {
+    /*public static void claimAfterMove(MinecraftServer destination, Connection connection, GameProfile profile,
+            Consumer<ServerPlayer> arrival) {
         var cookie = new CommonListenerCookie(profile, null);
     *///?}
         WorldManager worlds = WorldManager.get();
-        claim(destination, connection, cookie, null, () -> {
+        claim(destination, connection, cookie, arrival, () -> {
+            if (arrival != null) arrival.accept(null);
             if (destination == worlds.main()) closeUnclaimed(connection);
             else claimMain(worlds.main(), connection, cookie,
                     player -> notifyPlayer(player, "multickworld.world.no_longer_running", worlds.nameOf(destination)));
@@ -100,7 +138,7 @@ public final class Handoff {
     }
 
     static void claim(MinecraftServer server, Connection connection, CommonListenerCookie cookie, Consumer<ServerPlayer> message, Runnable rejected) {
-        new Claim(server, connection, cookie, message, rejected).schedule();
+        queue(server, new Claim(server, connection, cookie, message, rejected), rejected);
     }
 
     private static void closeUnclaimed(Connection connection) {
@@ -119,11 +157,11 @@ public final class Handoff {
         *///?}
     }
 
-    /** Mixin linkage for closing sockets and rejecting claims that will not be ticked again. */
+    /** Mixin linkage for closing sockets that will not be ticked again and rejecting the tasks still queued. */
     public static void stopConnections(ServerConnectionListener listener) {
-        Set<Claim> claims;
-        synchronized (QUEUED) { claims = QUEUED.remove(listener.getServer()); }
-        if (claims != null) for (Claim claim : claims) claim.rejected().run();
+        Set<Queued> tasks;
+        synchronized (QUEUED) { tasks = QUEUED.remove(listener.getServer()); }
+        if (tasks != null) for (Queued queued : tasks) queued.rejected().run();
 
         //? if >=1.18 {
         var connections = listener.getConnections();
@@ -151,8 +189,15 @@ public final class Handoff {
         }
     }
 
-    private record Claim(MinecraftServer server, Connection connection, CommonListenerCookie cookie,
-                         Consumer<ServerPlayer> message, Runnable rejected) implements Runnable {
+    /**
+     * Runs {@code task} on the server thread of {@code server}, or {@code rejected} on any thread if the server stops
+     * first. A stopping server rejects while its players are still listed.
+     */
+    public static void queue(MinecraftServer server, Runnable task, Runnable rejected) {
+        new Queued(server, task, rejected).schedule();
+    }
+
+    private record Queued(MinecraftServer server, Runnable task, Runnable rejected) implements Runnable {
         private void schedule() {
             boolean accepting;
             synchronized (QUEUED) {
@@ -176,9 +221,9 @@ public final class Handoff {
 
         private boolean take() {
             synchronized (QUEUED) {
-                Set<Claim> claims = QUEUED.get(server);
-                if (claims == null || !claims.remove(this)) return false;
-                if (claims.isEmpty()) QUEUED.remove(server);
+                Set<Queued> tasks = QUEUED.get(server);
+                if (tasks == null || !tasks.remove(this)) return false;
+                if (tasks.isEmpty()) QUEUED.remove(server);
                 return true;
             }
         }
@@ -186,10 +231,14 @@ public final class Handoff {
         @Override public void run() {
             if (!take()) return;
             // A server can stop after accepting the task, or execute it inline as it stops.
-            if (!server.isSameThread() || !server.isRunning()) {
-                rejected.run();
-                return;
-            }
+            if (server.isSameThread() && server.isRunning()) task.run();
+            else rejected.run();
+        }
+    }
+
+    private record Claim(MinecraftServer server, Connection connection, CommonListenerCookie cookie,
+                         Consumer<ServerPlayer> message, Runnable rejected) implements Runnable {
+        @Override public void run() {
             if (!connection.isConnected()) {
                 forgetUnclaimed(connection);
                 return;

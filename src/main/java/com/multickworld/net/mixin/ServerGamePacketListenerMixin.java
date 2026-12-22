@@ -3,6 +3,7 @@ package com.multickworld.net.mixin;
 import com.multickworld.net.Handoff;
 import com.multickworld.social.Presence;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import net.minecraft.network.Connection;
 //? if >=1.21 {
 import net.minecraft.network.DisconnectionDetails;
@@ -128,6 +129,7 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
     //?}
     @Unique private volatile MinecraftServer multickworld$destination;
     @Unique private CompletableFuture<Void> multickworld$moved;
+    @Unique private Consumer<ServerPlayer> multickworld$arrival;
     @Unique private long multickworld$deadline;
 
     //? if >=1.20.2 {
@@ -137,13 +139,14 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
     //?}
 
     @Override
-    public CompletableFuture<Void> multickworld$moveTo(MinecraftServer destination) {
+    public CompletableFuture<Void> multickworld$moveTo(MinecraftServer destination, Consumer<ServerPlayer> arrival) {
         //? if <1.20.2 {
         /*if (multickworld$moved != null) return multickworld$moved;
         if (!connection.isConnected()) return CompletableFuture.completedFuture(null);
         *///?}
         multickworld$destination = destination;
         multickworld$moved = new CompletableFuture<>();
+        multickworld$arrival = arrival;
         multickworld$deadline = Util.getMillis() + 15_000;
         //? if >=1.20.2 {
         switchToConfig();
@@ -202,7 +205,7 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
         *///?}
         try {
             //? if >=1.20.2 {
-            Handoff.claimAfterMove(destination, connection, cookie);
+            Handoff.claimAfterMove(destination, connection, cookie, multickworld$arrival);
             //?} else if <1.19 {
             /*onDisconnect(new net.minecraft.network.chat.TranslatableComponent("disconnect.transfer"));
             *///?} else {
@@ -210,7 +213,7 @@ abstract class ServerGamePacketListenerMixin extends ServerCommonPacketListenerI
             *///?}
             //? if <1.20.2 {
             /*Presence.moving(connection);
-            Handoff.claimAfterMove(destination, connection, player.getGameProfile());
+            Handoff.claimAfterMove(destination, connection, player.getGameProfile(), multickworld$arrival);
         } catch (RuntimeException failure) {
             *///?}
             //? if <1.19 {

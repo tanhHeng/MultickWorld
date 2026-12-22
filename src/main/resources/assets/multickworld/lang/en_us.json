@@ -22,5 +22,7 @@
   "multickworld.error.start_failed": "World %s failed to start: %s",
   "multickworld.error.delete_failed": "World %s failed to delete: %s",
   "multickworld.error.list_failed": "Could not list worlds: %s",
-  "multickworld.error.fake_player": "%s is a Carpet bot and cannot switch worlds"
+  "multickworld.error.fake_player": "%s is a Carpet bot and cannot switch worlds",
+  "multickworld.tp.not_player": "Only players can be teleported to another world",
+  "multickworld.tp.destination_gone": "%s is no longer in world %s"
 }

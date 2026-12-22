@@ -1,5 +1,6 @@
 package com.multickworld;
 
+import com.multickworld.command.CrossTeleport;
 import com.multickworld.command.WorldCommand;
 import com.multickworld.net.LoginRouter;
 import com.multickworld.social.GlobalTab;
@@ -24,5 +25,6 @@ public final class MultickWorld implements ModInitializer {
         LoginRouter.install();
         GlobalTab.install();
         WorldCommand.register();
+        CrossTeleport.install();
     }
 }

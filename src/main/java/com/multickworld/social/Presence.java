@@ -71,6 +71,20 @@ public final class Presence {
         return Map.copyOf(worlds);
     }
 
+    /** A player placed in a world, readable from any thread. */
+    public record PlacedPlayer(UUID id, String name, MinecraftServer world, boolean fake) {
+    }
+
+    /** Returns a snapshot of placed players. */
+    public static synchronized List<PlacedPlayer> players() {
+        List<PlacedPlayer> players = new ArrayList<>(SESSIONS.size());
+        SESSIONS.forEach((connection, session) -> {
+            if (session.placement == null) return;
+            players.add(new PlacedPlayer(session.id, session.name, session.placement.world(), connection instanceof FakeConnection));
+        });
+        return players;
+    }
+
     static synchronized Map<UUID, Placement> placements() {
         Map<UUID, Placement> placements = new HashMap<>();
         for (Session session : SESSIONS.values()) {

@@ -11,3 +11,5 @@ accessible field net/minecraft/server/network/ServerGamePacketListenerImpl conne
 accessible field net/minecraft/server/network/ServerGamePacketListenerImpl keepAliveTime J
 accessible field net/minecraft/server/network/ServerGamePacketListenerImpl keepAlivePending Z
 accessible field net/minecraft/server/network/ServerGamePacketListenerImpl keepAliveChallenge J
+accessible field net/minecraft/commands/arguments/selector/EntitySelector playerName Ljava/lang/String;
+accessible method net/minecraft/server/commands/TeleportCommand teleportToEntity (Lnet/minecraft/commands/CommandSourceStack;Ljava/util/Collection;Lnet/minecraft/world/entity/Entity;)I

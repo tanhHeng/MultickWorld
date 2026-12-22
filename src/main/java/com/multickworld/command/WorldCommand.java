@@ -60,6 +60,7 @@ public final class WorldCommand {
                     .then(Commands.literal("tp").then(worldArgument().executes(WorldCommand::tp)))
                     .then(Commands.literal("list").executes(WorldCommand::list)));
             dispatcher.register(Commands.literal("wtp").redirect(world.getChild("tp")));
+            CrossTeleport.register(dispatcher);
         });
     }
 
@@ -114,7 +115,7 @@ public final class WorldCommand {
             success(source, false, "multickworld.world.starting", name);
         }
         reply(source, destination, server -> {
-            if (here.getPlayerList().getPlayer(player.getUUID()) == player) Handoff.move(player, server);
+            if (here.getPlayerList().getPlayer(player.getUUID()) == player) Handoff.move(player, server, null);
         });
         return 1;
     }
